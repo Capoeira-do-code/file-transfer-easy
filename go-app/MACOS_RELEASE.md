@@ -1,11 +1,11 @@
-# macOS 1.3.0
+# macOS 1.3.1
 
-Entrega de prueba para macOS 13 o superior. El ejecutable contiene arm64 y
+Para macOS 13 o posterior. El ejecutable contiene arm64 y
 x86_64, y la app usa WKWebView del sistema. No requiere instalar Python ni npm.
 
 ## Instalar y usar
 
-1. Cierra la versión anterior con «Salir». Abre `FileTransferEasy-1.3.0.dmg` y arrastra la app a Aplicaciones.
+1. Cierra la versión anterior con «Salir». Abre `FileTransferEasy-1.3.1.dmg` y arrastra la app a Aplicaciones.
 2. Antes de añadir archivos, elige el tipo de enlace y los permisos. Puedes
    pedir contraseña, aprobación manual o ambas.
 3. Arrastra los archivos o carpetas a la ventana, al Dock o al icono de la
@@ -33,7 +33,7 @@ Finder a la copia de desarrollo de `dist/`.
 Comprueba el checksum desde la carpeta que contiene el DMG:
 
 ```bash
-shasum -a 256 -c FileTransferEasy-1.3.0.dmg.sha256
+shasum -a 256 -c FileTransferEasy-1.3.1.dmg.sha256
 ```
 
 ## Reproducir el build
@@ -74,9 +74,9 @@ La secuencia de release será:
    `spctl --assess --type execute` y regenerar el checksum del DMG final.
 6. Probar el paquete descargado en un Mac sin las credenciales de desarrollo.
 
-Esta compilación local usa firma ad hoc. Se ha comprobado la presencia de ambas
-arquitecturas en el binario universal y el arranque en Apple Silicon. Quedan
-pendientes las pruebas en un Mac Intel y en la versión mínima de macOS 13.
+El script local verifica la firma ad hoc y la presencia de ambas arquitecturas
+en el binario universal. Estas comprobaciones no incluyen una prueba de
+arranque en un Mac Intel ni en la versión mínima de macOS 13.
 
 Los controles realizados y los pendientes de esta entrega están registrados en
 [VALIDATION.md](VALIDATION.md).

@@ -1,5 +1,22 @@
 # Validación
 
+## Versión 1.3.1 · 30 de diciembre de 2026
+
+La compilación local en macOS Apple Silicon pasó `go vet`, las pruebas con
+`-race`, las pruebas de interfaz en JavaScriptCore y las de arrastre y cambio
+de proveedor con datos de ejemplo. La prueba nativa de AppKit midió 1638 píxeles
+visibles de 2048 en el icono del Dock tras el arranque, con el mismo margen a
+ambos lados.
+
+Se verificaron los siete paquetes locales y sus sumas SHA-256. El DMG pasó
+la verificación de imagen, firma ad hoc y arquitecturas arm64 y x86_64.
+El ejecutable del instalador de Windows coincidió con el portable. En Linux
+se comprobaron las dos arquitecturas, el contenido de los DEB y TAR.GZ,
+los permisos y las bibliotecas requeridas. Estas comprobaciones locales
+de Windows y Linux se hicieron sin ejecutar los binarios.
+
+[Pruebas de GitHub Actions para la etiqueta v1.3.1](https://github.com/Capoeira-do-code/file-transfer-easy/actions/workflows/build.yml?query=branch%3Av1.3.1)
+
 ## Versión 1.3.0 · 30 de diciembre de 2026
 
 ### Proveedores en macOS Apple Silicon

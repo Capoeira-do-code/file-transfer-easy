@@ -1,3 +1,44 @@
+# File Transfer Easy 1.3.1
+
+Comparte una carpeta con un enlace o un QR y recibe archivos desde el navegador del móvil. En la **versión 1.3.1** puedes usar tu red local o elegir entre tres proveedores de internet. El icono del Dock también conserva el tamaño de las aplicaciones de macOS al arrancar.
+
+## Descargas
+
+| Sistema | Descarga |
+| --- | --- |
+| **Windows x64** | [Instalador EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-Setup-1.3.1.exe) · [EXE portable](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-windows-amd64.exe) |
+| **macOS 13 o posterior** | [DMG universal · Apple Silicon e Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-arm64.tar.gz) |
+
+[Sumas SHA-256 de los siete paquetes](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-SHA256SUMS.txt) · [Guía de uso](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.1/go-app/README.md) · [Ver cambios desde 1.1.0](https://github.com/Capoeira-do-code/file-transfer-easy/compare/v1.1.0...v1.3.1)
+
+## Novedades desde la última versión publicada
+
+- **Red local sin internet.** Elige la red antes de añadir archivos. Los equipos de la misma subred IPv4 privada pueden usar el enlace local y su QR. Usa esta opción en una red de confianza porque el enlace utiliza HTTP sin cifrado.
+- **Tres proveedores de internet.** Elige Cloudflare, Pinggy o localhost.run. Si falla el enlace o pasan 30 segundos, puedes cambiar de proveedor para esa sesión sin perder el QR local.
+- **Envíos desde el móvil.** Abre un enlace para recibir archivos y revisa el progreso en el escritorio. Los archivos recibidos también estarán disponibles para las demás personas con acceso a la sesión.
+- **Accesos rápidos.** En Windows, el instalador añade **Enviar a → File Transfer Easy** al Explorador. En macOS, puedes soltar archivos en la barra de menús aunque la ventana esté oculta.
+
+![Sesión en el escritorio con enlaces de internet y red local, QR y progreso de las descargas](https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/sesion.png)
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/proveedores.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/proveedores.png" width="49%" alt="Elegir el proveedor de internet"></a>
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/cambiar-proveedor.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/cambiar-proveedor.png" width="49%" alt="Cambiar de proveedor durante la espera"></a>
+</p>
+
+Las capturas usan datos de ejemplo. [Ver la página del móvil](https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.1/docs/recibir.png).
+
+## Instalación
+
+Si ya tienes File Transfer Easy, pulsa **Salir** en la bandeja del sistema o la barra de menús antes de actualizar.
+
+- **Windows x64** · Ejecuta el instalador o abre el portable. Ambos requieren WebView2 y se distribuyen sin firma Authenticode.
+- **[macOS 13 o posterior](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.1/go-app/MACOS_RELEASE.md)** · Abre el DMG y arrastra la app a Aplicaciones. La firma es ad hoc, sin notarización de Apple. Gatekeeper puede bloquear la apertura.
+- **[Linux](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.1/go-app/LINUX_RELEASE.md)** · Instala el DEB de tu arquitectura con APT o extrae el TAR.GZ y ejecuta `./install.sh` para instalar en tu cuenta. Necesitas GTK3 y WebKitGTK 4.1.
+
+---
+
 # File Transfer Easy 1.3.0
 
 - Elige **Cloudflare**, **Pinggy** o **localhost.run** en **Configuración →
