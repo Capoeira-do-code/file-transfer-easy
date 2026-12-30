@@ -1,12 +1,44 @@
 #!/usr/bin/env python3
 """Validate both Linux packages without running their executables."""
-from pathlib import Path
-import io, struct, tarfile, hashlib, subprocess, re
+import hashlib
+import io
 import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+if not __debug__:
+    raise SystemExit("Vuelve a ejecutar el verificador sin -O")
 root = Path(__file__).resolve().parent.parent / 'dist'
 version = os.environ.get('VERSION', (root.parent / 'VERSION').read_text().strip())
+if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+    raise SystemExit("VERSION debe usar X.Y.Z")
+
+# Only run the source tree's desktop writer. Never evaluate code from a package.
+installer = Path(__file__).with_name('install-linux.sh').read_text(encoding='utf-8')
+if shutil.which('sh'):
+    subprocess.run(['sh', '-n'], input=installer, text=True, check=True)
+writer = installer.split("<<'PY'\n")[1].split('\nPY\n')[0]
+desktop_name = 'org.wails.file_transfer_easy.desktop'
+with tempfile.TemporaryDirectory() as temp:
+    Path(temp, desktop_name).write_text('Exec=file-transfer-easy %F\n')
+    path = r'/home/name $cash `tick` "quote" \slash%/.local/bin/file-transfer-easy'
+    subprocess.run([sys.executable, '-I', '-', path, 'test.desktop'],
+                   cwd=temp, input=writer, text=True, check=True)
+    escaped = r'/home/name \\$cash \\`tick\\` \\"quote\\" \\\\slash%%/.local/bin/file-transfer-easy'
+    assert Path(temp, 'test.desktop').read_text() == f'Exec="{escaped}" %F\n'
+
 for arch, machine in [('amd64', 62), ('arm64', 183)]:
     prefix = f'FileTransferEasy-{version}-linux-{arch}'
+    for extension in ('.deb', '.tar.gz'):
+        path = root / (prefix + extension)
+        expected = Path(str(path) + '.sha256').read_text().split()
+        assert expected == [hashlib.sha256(path.read_bytes()).hexdigest(), path.name], path
     raw = (root / (prefix + '.deb')).read_bytes()
     assert raw[:8] == b'!<arch>\n'
     members = {}
@@ -15,37 +47,31 @@ for arch, machine in [('amd64', 62), ('arm64', 183)]:
         header = raw[offset:offset + 60]
         assert header[58:60] == b'`\n'
         size = int(header[48:58])
+        assert 0 <= size <= len(raw) - offset - 60
         members[header[:16].decode().strip().rstrip('/')] = raw[offset + 60:offset + 60 + size]
         offset += 60 + size + size % 2
     assert members['debian-binary'] == b'2.0\n'
     with tarfile.open(fileobj=io.BytesIO(members['control.tar.gz'])) as t:
         control = t.extractfile('control').read().decode()
-        assert f'Architecture: {arch}' in control
-        assert f'Version: {version}' in control
+        assert f'Architecture: {arch}' in control.splitlines()
+        assert f'Version: {version}' in control.splitlines()
     with tarfile.open(fileobj=io.BytesIO(members['data.tar.gz'])) as t:
         binary = t.extractfile('usr/bin/file-transfer-easy').read()
+        assert binary.startswith(b'\x7fELF\x02\x01')
         assert struct.unpack_from('<H', binary, 18)[0] == machine
         info = t.getmember('usr/bin/file-transfer-easy')
-        assert info.mode == 493
-        assert t.extractfile('usr/share/applications/org.wails.file_transfer_easy.desktop').read().find(b'%F') >= 0
+        assert info.mode == 0o755
+        desktop = t.extractfile('usr/share/applications/' + desktop_name).read()
+        assert b'Exec=file-transfer-easy %F' in desktop
+        icon = t.extractfile('usr/share/icons/hicolor/256x256/apps/com.filetransfereasy.desktop.png').read()
+        assert icon.startswith(b'\x89PNG')
     with tarfile.open(root / (prefix + '.tar.gz')) as t:
+        assert t.getmember(prefix + '/file-transfer-easy').mode == 0o755
         assert t.extractfile(prefix + '/file-transfer-easy').read() == binary
-        install = t.extractfile(prefix + '/install.sh').read().decode()
-        subprocess.run(['sh', '-n'], input=install, text=True, check=True)
-        python = install.split("<<'PY'\n")[1].split('\nPY\n')[0]
-        compile(python, 'install.sh', 'exec')
-        quoted = next(line for line in python.splitlines() if line.startswith('executable =')).split(' = ', 1)[1]
-        import sys
-        old_argv = sys.argv
-        sys.argv = ['test', '/home/name $cash `tick` "quote" \\slash%/.local/bin/file-transfer-easy']
-        executable = eval(quoted, {'sys': sys, 'slash': chr(92)})
-        sys.argv = old_argv
-        assert executable == '/home/name \\\\$cash \\\\`tick\\\\` \\\\"quote\\\\" \\\\\\\\slash%%/.local/bin/file-transfer-easy'
-        print(arch, 'desktop Exec escaping:', repr(executable))
-    for extension in ('.deb', '.tar.gz'):
-        data = (root / (prefix + extension)).read_bytes()
-        checksum = (root / (prefix + extension + '.sha256')).read_text().split()[0]
-        assert hashlib.sha256(data).hexdigest() == checksum
+        assert t.extractfile(prefix + '/' + desktop_name).read() == desktop
+        assert t.extractfile(prefix + '/icon.png').read() == icon
+        assert t.getmember(prefix + '/install.sh').mode == 0o755
+        assert t.extractfile(prefix + '/install.sh').read() == installer.encode()
     eh = struct.unpack_from('<16sHHIQQQIHHHHHH', binary)
     phoff, phentsize, phnum = (eh[5], eh[9], eh[10])
     segments = [struct.unpack_from('<IIQQQQQQ', binary, phoff + i * phentsize) for i in range(phnum)]

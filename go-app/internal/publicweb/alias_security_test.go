@@ -23,7 +23,11 @@ func decodeManifest(w *httptest.ResponseRecorder, m *manifest) error {
 
 func aliasServer(t *testing.T, looseFirst bool) (*secureFixture, string, string) {
 	t.Helper()
-	dir := t.TempDir()
+	// Match Store.AddPaths' canonical item paths (notably /var on macOS).
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(dir, "private.txt")
 	if err := os.WriteFile(file, []byte("private bytes"), 0600); err != nil {
 		t.Fatal(err)

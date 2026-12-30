@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	neturl "net/url"
@@ -37,54 +38,26 @@ func testAssets() fstest.MapFS {
 	}
 }
 
-// TestEndToEndOverCloudflare drives the real thing: it starts the public
-// server, opens a genuine Cloudflare quick tunnel, then fetches the share page
-// downloads a file back over the public internet, then verifies HTTPS cookie
-// authorization, host approval, file unlocking and multipart receiving.
-//
-// It needs network access and downloads cloudflared on first run, so it only
-// runs when asked for:
-//
-//	FTE_E2E=1 go test ./internal/app/ -run EndToEnd -v -timeout 5m
-func TestEndToEndOverCloudflare(t *testing.T) {
-	if os.Getenv("FTE_E2E") != "1" {
-		t.Skip("prueba de extremo a extremo desactivada (usa FTE_E2E=1)")
-	}
+// These opt-in tests open a real internet tunnel using only synthetic files.
+// FTE_E2E=1 selects Cloudflare for compatibility with the earlier test.
+// FTE_E2E=pinggy or FTE_E2E=localhost.run selects a single SSH provider.
+func TestEndToEndOverCloudflare(t *testing.T)   { runEndToEnd(t, "cloudflare") }
+func TestEndToEndOverPinggy(t *testing.T)       { runEndToEnd(t, "pinggy") }
+func TestEndToEndOverLocalhostRun(t *testing.T) { runEndToEnd(t, "localhost.run") }
 
-	// cloudflared is cached here between runs so repeat runs are quick.
-	dataDir := filepath.Join(os.TempDir(), "fte-e2e")
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
-		t.Fatal(err)
+func runEndToEnd(t *testing.T, service string) {
+	if enabled := os.Getenv("FTE_E2E"); enabled != service && !(enabled == "1" && service == "cloudflare") {
+		t.Skip("prueba real desactivada para este proveedor")
 	}
 
 	native := &noopNative{}
-	core := New(dataDir, native, testAssets())
-	// Only cloudflared is shared between runs. Reset policy before and after
-	// the test so a failed previous run cannot retain a test password or point
-	// the next run at a directory that t.TempDir has already removed.
-	light, empty, title := "light", "", "Archivos compartidos"
-	disabled, maximum := false, int64(100)
-	defaultUploads := filepath.Join(dataDir, "Uploads")
-	reset := access.SettingsPatch{Theme: &light, PageTitle: &title, ErrorMessage: &empty,
-		PagePassword: &empty, RequireApproval: &disabled, UploadsEnabled: &disabled,
-		UploadDir: &defaultUploads, MaxUploadMB: &maximum}
-	if err := core.UpdateSettings(reset); err != nil {
-		core.Close()
-		t.Fatalf("no se pudo preparar la configuración de prueba: %v", err)
+	core := New(t.TempDir(), native, testAssets())
+	defer core.Close()
+	core.localNetwork = func() *net.IPNet { return nil }
+	if err := core.UpdateSettings(access.SettingsPatch{Provider: &service}); err != nil {
+		t.Fatal(err)
 	}
-	defer func() {
-		if err := core.UpdateSettings(reset); err != nil {
-			t.Errorf("no se pudo restablecer la configuración de prueba: %v", err)
-		}
-		core.Close()
-	}()
-	for _, visitor := range core.Access.History() {
-		if visitor.Blocked {
-			if err := core.Access.SetBlocked(visitor.IP, false); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	started := time.Now()
 
 	// Something to actually share.
 	work := t.TempDir()
@@ -108,7 +81,7 @@ func TestEndToEndOverCloudflare(t *testing.T) {
 	if url == "" {
 		t.Fatal("el túnel no devolvió ninguna URL")
 	}
-	t.Logf("enlace público: %s", url)
+	t.Logf("enlace público de %s verificado en %s", service, time.Since(started).Round(time.Millisecond))
 
 	if core.Status() != StatusLive {
 		t.Fatalf("estado inesperado: %s", core.Status())
@@ -120,7 +93,7 @@ func TestEndToEndOverCloudflare(t *testing.T) {
 	}
 	client := &http.Client{Timeout: 30 * time.Second, Jar: jar}
 
-	// Cloudflare needs a moment to route a brand new hostname.
+	// Retry transient network errors for up to a minute.
 	var manifest map[string]any
 	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
@@ -182,7 +155,7 @@ func TestEndToEndOverCloudflare(t *testing.T) {
 	if native.clipboard != url {
 		t.Errorf("el portapapeles tiene %q", native.clipboard)
 	}
-	t.Log("descarga y ZIP verificados a través de Cloudflare")
+	t.Log("descarga y ZIP verificados")
 
 	// Exercise the same HTTPS origin, HttpOnly cookie and access policy that
 	// a real recipient browser uses. Everything sent is synthetic test data.
@@ -203,7 +176,7 @@ func TestEndToEndOverCloudflare(t *testing.T) {
 		}
 		response, err := client.Do(request)
 		if err != nil {
-			t.Fatalf("%s %s a través de Cloudflare: %v", method, path, err)
+			t.Fatalf("%s %s por internet: %v", method, path, err)
 		}
 		defer response.Body.Close()
 		payload, err := io.ReadAll(response.Body)
@@ -304,7 +277,7 @@ func TestEndToEndOverCloudflare(t *testing.T) {
 	var upload bytes.Buffer
 	multipartBody := multipart.NewWriter(&upload)
 	uploadName := "recibido con ñ.txt"
-	uploadPayload := strings.Repeat("synthetic upload over Cloudflare\n", 100)
+	uploadPayload := strings.Repeat("synthetic upload over a tunnel\n", 100)
 	part, err := multipartBody.CreateFormFile("files", uploadName)
 	if err != nil {
 		t.Fatal(err)

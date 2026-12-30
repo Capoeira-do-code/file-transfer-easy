@@ -24,7 +24,7 @@ func (s *Server) publicSettings() access.SettingsView {
 }
 func (s *Server) sessionID(r *http.Request) string {
 	cookie, err := r.Cookie(sessionCookie)
-	if err != nil {
+	if err != nil || s.access == nil || !s.access.ValidLinkSession(cookie.Value, clientIP(r), s.token) {
 		return ""
 	}
 	return cookie.Value
@@ -46,10 +46,10 @@ func (s *Server) ensureSession(w http.ResponseWriter, r *http.Request) (string, 
 	}
 	id := s.sessionID(r)
 	ip := clientIP(r)
-	if s.access.ValidSession(id, ip) {
+	if id != "" {
 		return id, nil
 	}
-	id, err := s.access.NewSession(ip)
+	id, err := s.access.NewLinkSession(ip, s.token)
 	if err != nil {
 		return "", err
 	}
@@ -188,7 +188,7 @@ func (s *Server) ownerID(entry core.Entry) string {
 }
 
 func (s *Server) effectiveProtection(r *http.Request, entry core.Entry) (ownerID, name, kind string, protected, allowed bool) {
-	if s.store.Excluded(entry.Path) {
+	if current, ok := s.store.Entry(entry.ID); !ok || current.Path != entry.Path {
 		return s.ownerID(entry), "", "", false, false
 	}
 	if s.access == nil {

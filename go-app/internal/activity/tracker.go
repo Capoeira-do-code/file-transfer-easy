@@ -98,6 +98,7 @@ type LogEntry struct {
 type Tracker struct {
 	mu         sync.RWMutex
 	visitors   map[string]*Visitor
+	lastTick   time.Time
 	suppressed map[string]bool
 	transfers  []*Transfer
 	stats      Stats
@@ -268,6 +269,15 @@ func (t *Tracker) Progress(transfer *Transfer, sent int64) {
 	t.mu.Unlock()
 }
 
+// FinishUpload displays the actual destination, including any suffix added
+// to avoid overwriting a file of the same name.
+func (t *Tracker) FinishUpload(transfer *Transfer, finalName string) {
+	t.mu.Lock()
+	transfer.Name = finalName
+	t.mu.Unlock()
+	t.FinishTransfer(transfer, "done")
+}
+
 // FinishTransfer closes out a transfer with a final status.
 func (t *Tracker) FinishTransfer(transfer *Transfer, status string) {
 	now := time.Now()
@@ -379,17 +389,29 @@ func (t *Tracker) CancelAll() {
 	}
 }
 
-// HasActive reports whether any transfer is streaming right now, which the SSE
-// loop uses to decide whether to keep ticking.
-func (t *Tracker) HasActive() bool {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
+// Tick requests an SSE update for progress or a presence transition. A
+// visitor closing the page won't send another heartbeat to notify the host.
+func (t *Tracker) Tick(now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	changed := false
+	for ip, visitor := range t.visitors {
+		elapsed := now.Sub(visitor.LastSeen)
+		switch {
+		case elapsed > visitorTTL:
+			delete(t.visitors, ip)
+			changed = true
+		case elapsed > onlineWindow && t.lastTick.Sub(visitor.LastSeen) <= onlineWindow:
+			changed = true
+		}
+	}
+	t.lastTick = now
 	for _, transfer := range t.transfers {
 		if transfer.Status == "active" {
 			return true
 		}
 	}
-	return false
+	return changed
 }
 
 // Logf appends a line to the activity log.

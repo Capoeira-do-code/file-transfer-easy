@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Exercise sharing/security/upload flows through two real Windows WebView2 pages.
-// Requires Windows, Go from go.mod, WebView2 and Node.js >= 22.
+// Exercise sharing/security/upload flows in WebView2 (Windows) or headless Chrome (macOS/Linux).
+// Requires Go from go.mod, generated icons, Node.js >= 22 and a browser.
 // Run from any directory: node go-app/scripts/test-sharing-features.mjs
 // Test-only Go overlays leave the application sources and module cache intact.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-assert.equal(process.platform, 'win32', 'This test requires a Windows desktop');
+const webview2 = process.platform === 'win32';
 assert.ok(Number(process.versions.node.split('.')[0]) >= 22, 'Node.js >= 22 is required');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -205,26 +205,60 @@ try {
     Name:"recipient-test", Title:"Sharing features recipient", URL:featureURL, Hidden:true,
   })
 \treturn wails.Run()`);
+  if (!webview2) {
+    // Serve both production frontends on loopback. A separate browser drives
+    // them via the same DevTools tests as the two native WebView2 windows.
+    main = replaceOnce(main, 'wails := application.New(', `
+    if os.Getenv("FTE_TEST_HTTP") == "1" {
+      fmt.Fprintln(os.Stderr, "FTE_ADMIN " + uiURL)
+      select {}
+    }
+    wails := application.New(`);
+  }
   const mainOverlay = join(temporary, 'main.go');
   const overlayPath = join(temporary, 'overlay.json');
   const executable = join(temporary, 'FileTransferEasy-FeaturesTest.exe');
   await writeFile(mainOverlay, main);
   await writeFile(overlayPath, JSON.stringify({ Replace: { [join(root, 'main.go')]: mainOverlay } }));
   console.log('Building isolated sharing features executable...');
-  const build = start('go', ['build', '-overlay', overlayPath, '-ldflags', '-H windowsgui', '-o', executable, '.'], {
-    env: { ...process.env, CGO_ENABLED: '0' },
+  const flags = webview2 ? ['-ldflags', '-H windowsgui']
+    : ['-trimpath', '-tags', process.platform === 'linux' ? 'production,gtk3' : 'production'];
+  const build = start('go', ['build', '-overlay', overlayPath, ...flags, '-o', executable, '.'], {
+    env: { ...process.env, CGO_ENABLED: webview2 ? '0' : '1' },
   });
   build.stdout.pipe(process.stdout);
   build.stderr.pipe(process.stderr);
   assert.equal(await completed(build, 120_000), 0, 'Go build failed');
   const environment = { ...process.env, APPDATA: join(temporary, 'config') };
+  if (!webview2) Object.assign(environment, {
+    FTE_TEST_HTTP: '1', HOME: environment.APPDATA, CFFIXED_USER_HOME: environment.APPDATA,
+    XDG_CONFIG_HOME: environment.APPDATA,
+  });
   delete environment.FRONTEND_DEVSERVER_URL;
   app = start(executable, [], { env: environment });
   for (const stream of [app.stdout, app.stderr]) {
     stream.on('data', chunk => { log = (log + chunk).slice(-100_000); });
   }
   const publicURL = await waitFor('public loopback server', () => log.match(/FTE_FEATURE_PUBLIC (http:\/\/127\.0\.0\.1:\d+\/s\/feature-test\/)/)?.[1]);
-  const targets = await waitFor('two WebView2 pages', async () => {
+  if (!webview2) {
+    const desktop = await waitFor('desktop loopback server', () => log.match(/FTE_ADMIN (http:\/\/127\.0\.0\.1:\d+\/)/)?.[1]);
+    const chrome = process.env.CHROME_BIN || (process.platform === 'darwin'
+      ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
+    const browser = start(chrome, ['--headless', '--no-first-run', '--disable-background-networking',
+      '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+      '--window-size=1040,820', `--user-data-dir=${join(temporary, 'browser')}`,
+      `--remote-debugging-port=${port}`, desktop], { stdio: 'ignore' });
+    await once(browser, 'spawn');
+    const endpoint = await waitFor('Chrome debugger', () => json(`${debuggerURL}/json/version`));
+    const driver = await CDP.connect(endpoint.webSocketDebuggerUrl);
+    try {
+      // Separate windows keep both pages visible for SSE and approval prompts.
+      await driver.call('Target.createTarget', {url: publicURL, newWindow: true});
+    } finally {
+      driver.close();
+    }
+  }
+  const targets = await waitFor('two application pages', async () => {
     const pages = (await json(`${debuggerURL}/json/list`)).filter(target => target.type === 'page');
     const publicPage = pages.find(page => page.url === publicURL);
     const adminPage = pages.find(page => /^http:\/\/127\.0\.0\.1:\d+\/$/.test(page.url));
@@ -232,7 +266,10 @@ try {
   });
   admin = await CDP.connect(targets.adminPage.webSocketDebuggerUrl);
   recipient = await CDP.connect(targets.publicPage.webSocketDebuggerUrl);
-  // The recipient window stays hidden, but its real five-second poller must
+  if (!webview2) await recipient.call('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, mobile: true, deviceScaleFactor: 1,
+  });
+  // The recipient window may be hidden, but its real five-second poller must
   // run as it does for a foreground recipient browser. No application source
   // or request handler is mocked here.
   await recipient.evaluate("Object.defineProperty(document, 'visibilityState', {configurable:true,get:()=> 'visible'}); true");
@@ -267,6 +304,42 @@ try {
       form.requestSubmit(); return true;
     `);
   }
+
+  phase = 'network selection before sharing';
+  for (const [mode, local] of [['local', true], ['internet', false]]) {
+    await pageHas(admin, `document.querySelector('#quick-${mode}').disabled === false`, 'mode selector ready');
+    await admin.evaluate(`document.querySelector('#quick-${mode}').click(); true`);
+    await waitFor('saved network mode', async () => (await state()).settings.localOnly === local);
+    await pageHas(admin, `document.querySelector('#quick-${mode}').getAttribute('aria-pressed') === 'true'`, 'selected network');
+  }
+  assert.equal((await state()).share.status, 'idle');
+  console.log('PASS network selector persists both options without starting a tunnel');
+
+  phase = 'provider preferences for future links';
+  await openSettings('internet');
+  for (const [current, next, suggest] of [
+    ['cloudflare', 'pinggy', false], ['pinggy', 'localhost.run', false], ['localhost.run', 'cloudflare', true],
+  ]) {
+    const preference = await admin.evaluate("document.querySelector('#setting-provider input:checked').value");
+    assert.equal(preference, current);
+    await evaluate(admin, `
+      const radio = document.querySelector('#setting-provider input[value="${next}"]');
+      if (!radio.getClientRects().length) throw Error('Provider radio is not visible');
+      radio.click();
+      const prompt = document.querySelector('#setting-provider-prompt');
+      if (prompt.checked !== ${suggest}) prompt.click();
+    `);
+    await saveSettings();
+    await waitFor('saved provider and prompt preference', async () => {
+      const { settings } = await state();
+      return settings.provider === next && settings.hideProviderPrompt === !suggest;
+    });
+    await openSettings('internet');
+    assert.equal(await admin.evaluate("document.querySelector('#setting-provider-prompt').checked"), suggest);
+  }
+  await admin.evaluate("document.querySelector('#settings-cancel').click(); true");
+  assert.equal((await state()).share.status, 'idle');
+  console.log('PASS Cloudflare, Pinggy and localhost.run preferences, suppression and reactivation on loopback');
 
   phase = 'default theme and synchronized settings';
   await pageHas(admin, "document.documentElement.dataset.theme === 'light'", 'default desktop light theme');
@@ -454,6 +527,11 @@ try {
   admin?.close(); recipient?.close();
   for (const child of children.toReversed()) {
     if (!child.pid || child.exitCode !== null || child.signalCode !== null) continue;
+    if (!webview2) {
+      child.kill();
+      await once(child, 'exit', { signal: AbortSignal.timeout(5000) }).catch(() => child.kill('SIGKILL'));
+      continue;
+    }
     const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {
       windowsHide: true, stdio: 'ignore',
     });

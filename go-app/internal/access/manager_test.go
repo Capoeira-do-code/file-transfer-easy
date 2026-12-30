@@ -268,3 +268,53 @@ func TestFailedPersistenceRollsBackSecuritySettings(t *testing.T) {
 		t.Fatal("failed blocked setting took effect")
 	}
 }
+
+func TestPageTitleAcceptsAccentsUpToCharacterLimit(t *testing.T) {
+	m := manager(t)
+	title := strings.Repeat("ñ", 160)
+	if err := m.UpdateSettings(SettingsPatch{PageTitle: &title}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UpdateSettings(SettingsPatch{PageTitle: value(title + "á")}); err == nil || m.Settings().PageTitle != title {
+		t.Fatal("invalid title accepted or saved title changed")
+	}
+}
+
+func TestProviderSettingsMigrationAndValidation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "access.json")
+	legacy := `{"version":1,"settings":{"theme":"dark","pageTitle":"Prueba","uploadDir":` + strconv.Quote(dir) + `,"maxUploadMB":1024,"requireApproval":true}}`
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := m.Settings()
+	if old.Provider != "cloudflare" || old.HideProviderPrompt || old.Theme != "dark" || !old.RequireApproval {
+		t.Fatal(old)
+	}
+	for _, id := range []string{"", "localhost", "https://example.test", "Pinggy"} {
+		if err := m.UpdateSettings(SettingsPatch{Provider: &id, HideProviderPrompt: value(true)}); err == nil || m.Settings() != old {
+			t.Fatalf("invalid provider accepted: %q", id)
+		}
+	}
+	if err := m.UpdateSettings(SettingsPatch{Provider: value("localhost.run"), HideProviderPrompt: value(true)}); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := New(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := reloaded.Settings(); s.Provider != "localhost.run" || !s.HideProviderPrompt || !s.RequireApproval || s.Theme != "dark" {
+		t.Fatal(s)
+	}
+	if err := reloaded.UpdateSettings(SettingsPatch{HideProviderPrompt: value(false)}); err != nil {
+		t.Fatal(err)
+	}
+	final, err := New(dir, nil)
+	if err != nil || final.Settings().HideProviderPrompt || final.Settings().Provider != "localhost.run" {
+		t.Fatalf("did not restore prompts: %v", err)
+	}
+}

@@ -19,9 +19,12 @@ import (
 
 const releaseBase = "https://github.com/cloudflare/cloudflared/releases/latest/download"
 
-// downloadTimeout bounds the cloudflared download so a stalled network cannot
-// hang the share flow forever.
-const downloadTimeout = 3 * time.Minute
+const (
+	downloadTimeout     = 3 * time.Minute // Allow a slow but progressing download.
+	downloadIdleTimeout = 20 * time.Second
+)
+
+var errDownloadStalled = errors.New("la descarga lleva 20 segundos sin recibir datos. Comprueba tu conexión y vuelve a intentarlo")
 
 // Logf receives human-readable progress messages.
 type Logf func(level, format string, args ...any)
@@ -33,7 +36,7 @@ const binaryName = "cloudflared.exe"
 // Locate finds an existing cloudflared: first on PATH, then next to the running
 // executable, then in the app's own bin directory.
 func Locate(binDir string) string {
-	if path, err := exec.LookPath("cloudflared"); err == nil {
+	if path, err := exec.LookPath("cloudflared"); err == nil && executable(path) {
 		return path
 	}
 
@@ -51,11 +54,17 @@ func Locate(binDir string) string {
 	)
 
 	for _, candidate := range candidates {
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		if executable(candidate) {
 			return candidate
 		}
 	}
 	return ""
+}
+
+func executable(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0 &&
+		(runtime.GOOS == "windows" || info.Mode().Perm()&0111 != 0)
 }
 
 // downloadURL returns the official asset for this platform and whether it is a
@@ -114,6 +123,9 @@ func Ensure(ctx context.Context, binDir string, log Logf) (string, error) {
 	if err := download(ctx, url, temporary, isArchive); err != nil {
 		return "", fmt.Errorf("no se pudo descargar cloudflared: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if err := os.Chmod(temporary, 0o755); err != nil {
 		return "", fmt.Errorf("no se pudo dar permisos a cloudflared: %w", err)
 	}
@@ -121,12 +133,34 @@ func Ensure(ctx context.Context, binDir string, log Logf) (string, error) {
 		return "", err
 	}
 	if log != nil {
-		log("info", "cloudflared instalado en "+target)
+		log("info", "cloudflared instalado")
 	}
 	return target, nil
 }
 
-func download(ctx context.Context, url, target string, isArchive bool) error {
+type progressReader struct {
+	io.Reader
+	idle *time.Timer
+}
+
+func (r progressReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if n > 0 {
+		r.idle.Reset(downloadIdleTimeout)
+	}
+	return n, err
+}
+
+func download(ctx context.Context, url, target string, isArchive bool) (err error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	idle := time.AfterFunc(downloadIdleTimeout, func() { cancel(errDownloadStalled) })
+	defer func() {
+		idle.Stop()
+		if errors.Is(context.Cause(ctx), errDownloadStalled) {
+			err = errDownloadStalled
+		}
+	}()
 	client := &http.Client{Timeout: downloadTimeout}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -141,17 +175,23 @@ func download(ctx context.Context, url, target string, isArchive bool) error {
 		return fmt.Errorf("respuesta %s al descargar %s", response.Status, url)
 	}
 
+	body := progressReader{Reader: response.Body, idle: idle}
 	if isArchive {
-		return extractBinary(response.Body, target)
+		return extractBinary(body, target)
 	}
 
 	file, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(file, response.Body); err != nil {
+	n, err := io.Copy(file, body)
+	if err != nil {
 		file.Close()
 		return err
+	}
+	if n == 0 {
+		file.Close()
+		return errors.New("la descarga de cloudflared está vacía")
 	}
 	return file.Close()
 }
@@ -173,7 +213,7 @@ func extractBinary(body io.Reader, target string) error {
 		if err != nil {
 			return err
 		}
-		if header.Typeflag != tar.TypeReg || filepath.Base(header.Name) != "cloudflared" {
+		if header.Typeflag != tar.TypeReg || header.Size == 0 || filepath.Base(header.Name) != "cloudflared" {
 			continue
 		}
 		file, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
@@ -184,6 +224,12 @@ func extractBinary(body io.Reader, target string) error {
 			file.Close()
 			return err
 		}
-		return file.Close()
+		if err := file.Close(); err != nil {
+			return err
+		}
+		// Reading just the tar entry does not verify the gzip trailer. Do
+		// not install an interrupted or corrupt macOS download.
+		_, err = io.Copy(io.Discard, gz)
+		return err
 	}
 }

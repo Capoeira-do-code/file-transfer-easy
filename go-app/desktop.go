@@ -3,9 +3,11 @@ package main
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -129,12 +131,16 @@ func (d *desktopBridge) ShowWindow() {
 	if window == nil {
 		return
 	}
-	window.Show()
-	window.Restore()
-	window.Focus()
-	if wails != nil {
-		wails.Show()
-	}
+	// Drops, access notifications and second instances arrive on background
+	// goroutines. App.Show calls AppKit directly and must run on its thread.
+	application.InvokeAsync(func() {
+		if wails != nil {
+			wails.Show()
+		}
+		window.Show()
+		window.Restore()
+		window.Focus()
+	})
 }
 
 // AddDroppedPaths handles file-open events and native icon drops alike.
@@ -200,4 +206,31 @@ func newUIToken() string {
 		panic("no se pudo generar el token de la interfaz: " + err.Error())
 	}
 	return base64.RawURLEncoding.EncodeToString(buf)
+}
+
+// The loopback UI does not serve the Wails HTTP runtime. Return resolved
+// drops to Go through native IPC only, never a local HTTP add-paths route.
+// WKWebView reports frame identity, WebView2 supplies both URLs, and
+// WebKitGTK supplies only the top-level URI.
+func trustedDropOrigin(origin *application.OriginInfo, uiURL string) bool {
+	return origin != nil && origin.Origin == uiURL &&
+		(origin.TopOrigin == "" || origin.TopOrigin == uiURL) &&
+		(runtime.GOOS != "darwin" || origin.IsMainFrame)
+}
+
+func droppedPaths(message, token string) []string {
+	raw, ok := strings.CutPrefix(message, "fte:drop:"+token+":")
+	if !ok || token == "" {
+		return nil
+	}
+	var paths []string
+	if json.Unmarshal([]byte(raw), &paths) != nil {
+		return nil
+	}
+	for _, path := range paths {
+		if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+			return nil
+		}
+	}
+	return paths
 }

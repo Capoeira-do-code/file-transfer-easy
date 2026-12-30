@@ -48,6 +48,15 @@ type Entry struct {
 	Ext     string
 }
 
+// RelativePath is safe to show to a recipient: it starts at the selected
+// folder, never at the private directory that contains it.
+func (e Entry) RelativePath() string {
+	if e.Folder == "" {
+		return e.Name
+	}
+	return strings.TrimPrefix(e.ZipPath, e.Folder+"/")
+}
+
 // Item is one element the user added: a single file or a whole folder.
 type Item struct {
 	ID        string
@@ -82,6 +91,7 @@ type ProtectionOwner struct {
 type Store struct {
 	mu               sync.RWMutex
 	items            []*Item
+	entriesByID      map[string]*Entry
 	lastScan         time.Time
 	excluded         map[string]int
 	protectionOwners map[string][]ProtectionOwner
@@ -103,13 +113,17 @@ func (s *Store) rebuildProtectionOwnersLocked() {
 	// Walk each concrete file's ancestry once. This includes a newly added
 	// loose file inside a protected folder even before that folder's next
 	// throttled rescan discovers the file itself.
-	seen := make(map[string]bool)
+	entries := make(map[string]*Entry)
 	for _, item := range s.items {
-		for _, entry := range item.entries {
-			if seen[entry.ID] {
+		if item.Missing {
+			continue
+		}
+		for i := range item.entries {
+			entry := &item.entries[i]
+			if entries[entry.ID] != nil {
 				continue
 			}
-			seen[entry.ID] = true
+			entries[entry.ID] = entry
 			for parent := filepath.Dir(entry.Path); ; parent = filepath.Dir(parent) {
 				owners[entry.ID] = append(owners[entry.ID], folders[exclusionKey(parent)]...)
 				if filepath.Dir(parent) == parent {
@@ -127,6 +141,7 @@ func (s *Store) rebuildProtectionOwnersLocked() {
 		})
 		owners[id] = list
 	}
+	s.entriesByID = entries
 	s.protectionOwners = owners
 }
 
@@ -144,22 +159,26 @@ func NewStore(onChange func()) *Store {
 	return &Store{onChange: onChange, excluded: make(map[string]int)}
 }
 
+// SystemPath expands the two system aliases used by macOS temp directories.
+// In particular, /var/folders and /private/var/folders must identify the same
+// receiving file. Never follow links within the user-selected directory.
+func SystemPath(path string) string {
+	path = filepath.Clean(path)
+	if runtime.GOOS == "darwin" && (path == "/var" || path == "/tmp" ||
+		strings.HasPrefix(path, "/var/") || strings.HasPrefix(path, "/tmp/")) {
+		return "/private" + path
+	}
+	return path
+}
+
 func exclusionKey(path string) string {
-	key := filepath.Clean(path)
+	key := SystemPath(path)
 	if runtime.GOOS == "windows" {
 		key = strings.ToLower(key)
 	}
 	return key
 }
 func (s *Store) excludedLocked(path string) bool { return s.excluded[exclusionKey(path)] > 0 }
-
-// Excluded is an O(1) check for handlers retaining an Entry from an earlier
-// snapshot. Such entries must not expose a newly receiving destination.
-func (s *Store) Excluded(path string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.excludedLocked(path)
-}
 
 // ExcludePath prevents a receiving file from becoming public through either
 // direct file items or automatic rescans of a shared parent folder. The
@@ -262,7 +281,7 @@ func (s *Store) AddPaths(paths []string) (int, error) {
 			continue
 		}
 		info, err := os.Stat(abs)
-		if err != nil {
+		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
 			failures = append(failures, filepath.Base(abs))
 			continue
 		}
@@ -354,7 +373,7 @@ func (it *Item) scanFolder() {
 			ID:      hashID(path),
 			OwnerID: it.ID,
 			Name:    name,
-			ZipPath: filepath.ToSlash(filepath.Join(it.Name, rel)),
+			ZipPath: it.Name + "/" + filepath.ToSlash(rel),
 			Path:    path,
 			Size:    info.Size(),
 			ModTime: info.ModTime(),
@@ -388,8 +407,8 @@ func (s *Store) Rescan(force bool) {
 
 	changed := false
 	for _, item := range s.items {
-		info, err := os.Stat(item.Path)
-		if err != nil {
+		info, err := os.Lstat(item.Path)
+		if err != nil || (item.Kind == KindFile && !info.Mode().IsRegular()) || (item.Kind == KindFolder && !info.IsDir()) {
 			if !item.Missing {
 				item.Missing = true
 				changed = true
@@ -408,7 +427,7 @@ func (s *Store) Rescan(force bool) {
 			}
 			continue
 		}
-		if info.Size() != item.Size {
+		if info.Size() != item.Size || (len(item.entries) == 1 && !info.ModTime().Equal(item.entries[0].ModTime)) {
 			item.Size = info.Size()
 			if len(item.entries) == 1 {
 				item.entries[0].Size = info.Size()
@@ -448,6 +467,7 @@ func (s *Store) Remove(ids []string) int {
 		}
 		kept = append(kept, item)
 	}
+	clear(s.items[len(kept):])
 	s.items = kept
 	if removed > 0 {
 		s.rebuildProtectionOwnersLocked()
@@ -465,6 +485,7 @@ func (s *Store) Clear() {
 	s.mu.Lock()
 	had := len(s.items) > 0
 	s.items = nil
+	s.entriesByID = nil
 	s.protectionOwners = nil
 	s.mu.Unlock()
 	if had {
@@ -531,21 +552,16 @@ func (s *Store) Entries() []Entry {
 	return append(loose, grouped...)
 }
 
-// Entry resolves a download id to a single file.
+// Entry also checks stale download snapshots before each chunk. Keep lookups
+// constant time, including for large archives.
 func (s *Store) Entry(id string) (Entry, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	for _, item := range s.items {
-		if item.Missing {
-			continue
-		}
-		for _, entry := range item.entries {
-			if entry.ID == id && !s.excludedLocked(entry.Path) {
-				return entry, true
-			}
-		}
+	entry := s.entriesByID[id]
+	if entry == nil || s.excludedLocked(entry.Path) {
+		return Entry{}, false
 	}
-	return Entry{}, false
+	return *entry, true
 }
 
 // Folders lists the folder items, for the grouped view on the public page.

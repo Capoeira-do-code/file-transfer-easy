@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="196" viewBox="0 0 384 196" fill="none">
+  <defs>
+    <linearGradient id="back" x2=".22" y2="1">
+      <stop stop-color="#4184fa"/><stop offset="1" stop-color="#1944c6"/>
+    </linearGradient>
+    <linearGradient id="cover" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#87bdff"/><stop offset=".45" stop-color="#508ffc"/><stop offset="1" stop-color="#2b63ed"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".5" y2="1">
+      <stop stop-color="#d1e8ff"/><stop offset="1" stop-color="#407bff"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".26" y2="1">
+      <stop stop-color="white"/><stop offset=".5" stop-color="#f8fbff"/><stop offset="1" stop-color="#abc6fa"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#95cafa"/><stop offset="1" stop-color="#e4f6ff"/>
+    </linearGradient>
+    <radialGradient id="ground">
+      <stop stop-color="#2356d6" stop-opacity=".28"/><stop offset="1" stop-color="#2356d6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shade" x="-.4" y="-.4" width="1.8" height="1.8" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#113f97" flood-opacity=".22"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="187" cy="176" rx="113" ry="15" fill="url(#ground)"/>
+  <g stroke="#6397f2" stroke-linecap="round">
+    <path d="M12 128C26 100 52 102 66 124C86 156 41 156 53 131C69 98 110 112 149 130M231 133C277 147 332 127 306 105C285 87 259 123 287 123C312 123 330 96 322 65" stroke-width="1.8" stroke-dasharray="4 6"/>
+    <path d="M83 48v10m-5-5h10M289 153v8m-4-4h8M252 21v8m-4-4h8" stroke-width="2.5"/>
+    <circle cx="49" cy="79" r="3" stroke-width="2"/>
+    <circle cx="356" cy="106" r="2" fill="#6397f2"/>
+  </g>
+
+  <!-- The folder and its two sheets pivot around the lower seam. -->
+  <g transform="rotate(-5 186 121)">
+    <path d="M106 78Q106 66 118 66H151Q156 66 161 71L170 80H251Q263 80 263 92V160Q263 173 250 173H119Q106 173 106 160Z" fill="url(#back)" stroke="#2d63d9" stroke-width="1.4"/>
+    <g transform="rotate(-10 163 99)" filter="url(#shade)">
+      <path d="M138 31H195L216 52V139H131V38Q131 31 138 31Z" fill="url(#paper)" stroke="#b3cbf7"/>
+      <path d="M195 31V46Q195 52 201 52H216" fill="#cee0ff"/>
+      <path d="M145 51H172" stroke="#719ff1" stroke-width="5" stroke-linecap="round"/>
+      <path d="M145 63h54M145 72h44M145 81h50" stroke="#cedcf3" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g transform="rotate(15 222 94)" filter="url(#shade)">
+      <rect x="181" y="54" width="83" height="76" rx="7" fill="white" stroke="#c4d6f5"/>
+      <rect x="187" y="60" width="71" height="54" rx="3" fill="url(#sky)"/>
+      <circle cx="239" cy="73" r="7" fill="#ffb951"/>
+      <path d="m187 98 17-17q3-3 6 0l32 33h-55Z" fill="#6693df"/>
+      <path d="m202 114 23-26q4-5 8-1l25 21v6Z" fill="#3d68c5"/>
+    </g>
+    <g filter="url(#shade)">
+      <path d="M105 105Q104 95 114 95H259Q269 95 268 105L262 161Q261 174 249 174H122Q111 174 110 162Z" fill="url(#cover)" stroke="#3677f4" stroke-width="1.5"/>
+      <path d="M106 106Q105 96 115 96H258Q268 96 267 106L261 159M106 106l5 53" stroke="url(#rim)" stroke-width="2"/>
+      <path d="M173 129H198L191 122M199 141H174L181 148" stroke="white" opacity=".95" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Folded paper plane -->
+  <g stroke="#3674e8" stroke-width="1.6" stroke-linejoin="round">
+    <path d="m289 39 61-19-24 47-11-15-12-5Z" fill="#f3f8ff"/>
+    <path d="m303 47 47-27-35 32-6 13Z" fill="#94bcff"/>
+    <path d="m309 65 6-13 5 7Z" fill="#4579de"/>
+  </g>
+</svg>

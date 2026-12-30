@@ -1,5 +1,5 @@
 // Package app wires the shared store, the activity tracker, the public web
-// server and the cloudflared tunnel into the single object the UI drives.
+// server and the selected tunnel into the single object the UI drives.
 package app
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/access"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/activity"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/core"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/provider"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/publicweb"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/tunnel"
 )
@@ -48,7 +49,9 @@ type Summary struct {
 	Files      int
 	BytesText  string
 	Online     int // visitors currently viewing the link
-	Active     int // downloads in flight
+	Active     int // transfers in flight
+	Receiving  bool
+	LocalOnly  bool
 }
 
 type tunnelRunner interface {
@@ -66,22 +69,30 @@ type App struct {
 	dataDir      string
 	native       Native
 	tunnel       tunnelRunner
+	newTunnel    func(string) tunnelRunner
+	checkRoute   func(context.Context, string, string) bool
+	localNetwork func() *net.IPNet
 	waitDNS      func(context.Context, string, tunnel.Logf) bool
 	publicAssets fs.FS
 
-	mu            sync.RWMutex
-	status        ShareStatus
-	publicURL     string
-	lanURL        string
-	shareError    string
-	settingsError string
-	liveSince     time.Time
-	shareToken    string
-	publicPort    int
-	publicSrv     *http.Server
-	shareCtx      context.Context
-	shareCancel   context.CancelFunc
-	stopRequested bool
+	mu             sync.RWMutex
+	status         ShareStatus
+	provider       string
+	attempt        string
+	checkingRoute  bool
+	lanSrv         *shareServer
+	publicURL      string
+	lanURL         string
+	shareError     string
+	settingsError  string
+	liveSince      time.Time
+	preparingSince time.Time
+	shareToken     string
+	publicPort     int
+	publicSrv      *shareServer
+	shareCtx       context.Context
+	shareCancel    context.CancelFunc
+	stopRequested  bool
 
 	// shareMu serialises start/stop so two clicks cannot race.
 	shareMu sync.Mutex
@@ -104,6 +115,7 @@ func New(dataDir string, native Native, publicAssets fs.FS) *App {
 		native:       native,
 		publicAssets: publicAssets,
 		status:       StatusIdle,
+		localNetwork: localNetwork,
 		waitDNS:      tunnel.WaitUntilResolvable,
 		clients:      make(map[chan []byte]struct{}),
 		dirty:        make(chan struct{}, 1),
@@ -120,7 +132,13 @@ func New(dataDir string, native Native, publicAssets fs.FS) *App {
 		a.status, a.shareError = StatusError, a.settingsError
 	}
 	a.notifiedRequests = make(map[string]bool)
-	a.tunnel = tunnel.NewRunner(dataDir, a.Tracker.Logf)
+	a.newTunnel = func(id string) tunnelRunner {
+		if id == provider.Cloudflare {
+			return tunnel.NewRunner(dataDir, a.Tracker.Logf)
+		}
+		return tunnel.NewSSHRunner(id, a.Tracker.Logf)
+	}
+	a.checkRoute = tunnel.CheckRoute
 
 	go a.broadcastLoop()
 	return a
@@ -154,9 +172,8 @@ func (a *App) MarkDirty() {
 
 // Subscribe registers an SSE client. The returned function unregisters it.
 func (a *App) Subscribe() (<-chan []byte, func()) {
-	// A small buffer lets a briefly-stalled client catch up instead of
-	// dropping frames; a full buffer means the client is gone.
-	channel := make(chan []byte, 4)
+	// Each event is a complete snapshot. Only the latest one is needed.
+	channel := make(chan []byte, 1)
 
 	a.busMu.Lock()
 	a.clients[channel] = struct{}{}
@@ -203,9 +220,8 @@ func (a *App) broadcastLoop() {
 			pending = false
 			a.publish()
 
-		case <-ticker.C:
-			// Only spin while something is actually moving.
-			if a.Tracker.HasActive() {
+		case now := <-ticker.C:
+			if a.Tracker.Tick(now) {
 				a.publish()
 			}
 		}
@@ -227,11 +243,14 @@ func (a *App) publish() {
 
 	a.busMu.Lock()
 	for channel := range a.clients {
+		// The last frame (e.g. "stopped") may have no successor. Replace a
+		// queued frame instead of dropping the final state for a slow window.
+		// The bus lock serializes all sends and closes.
 		select {
-		case channel <- payload:
+		case <-channel:
 		default:
-			// Client is not keeping up; it will get the next frame.
 		}
+		channel <- payload
 	}
 	a.busMu.Unlock()
 }
@@ -344,53 +363,116 @@ func (a *App) Status() ShareStatus {
 	return a.status
 }
 
-// StartShare brings up the public server and the cloudflared tunnel.
-func (a *App) StartShare() error {
-	a.shareMu.Lock()
-	defer a.shareMu.Unlock()
+// StartShare brings up the public server and the selected tunnel.
+func (a *App) StartShare() error { return a.startShare(false) }
 
+// BeginShare validates synchronously, then returns once the session has been
+// reserved. Network progress and errors are delivered over the state stream.
+// A slow DNS publication must never hold a desktop HTTP request open.
+func (a *App) BeginShare() error { return a.startShare(true) }
+
+func (a *App) startShare(background bool) error {
 	a.mu.Lock()
-	select {
-	case <-a.shutdown:
-		a.mu.Unlock()
-		return errors.New("la aplicación se está cerrando")
-	default:
-	}
-	if a.stopRequested || a.status == StatusLive {
+	if a.stopRequested || (a.status != StatusIdle && a.status != StatusStopped && a.status != StatusError) {
 		a.mu.Unlock()
 		return nil
 	}
-	if a.settingsError != "" {
-		err := errors.New(a.settingsError)
+	settings := a.Access.Settings()
+	if err := a.canStartLocked(settings); err != nil {
 		a.mu.Unlock()
 		return err
 	}
-	if a.Store.IsEmpty() && !a.Access.Settings().UploadsEnabled {
+	if !a.shareMu.TryLock() {
 		a.mu.Unlock()
+		return nil
+	}
+	ctx, cancel := a.reserveLocked()
+	a.lanURL = ""
+	a.mu.Unlock()
+	a.MarkDirty()
+	if background {
+		go a.runShare(ctx, cancel, settings, false)
+		return nil
+	}
+	return a.runShare(ctx, cancel, settings, false)
+}
+
+func (a *App) canStartLocked(settings access.SettingsView) error {
+	select {
+	case <-a.shutdown:
+		return errors.New("la aplicación se está cerrando")
+	default:
+	}
+	if a.settingsError != "" {
+		return errors.New(a.settingsError)
+	}
+	if a.Store.IsEmpty() && !settings.UploadsEnabled {
 		return errors.New("añade archivos o activa la recepción en Ajustes antes de crear un enlace")
 	}
+	return nil
+}
+
+func (a *App) reserveLocked() (context.Context, context.CancelFunc) {
 	if a.shareCancel != nil {
 		a.shareCancel()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.shareCtx, a.shareCancel = ctx, cancel
 	a.status, a.shareError, a.publicURL = StatusPreparing, "", ""
-	a.mu.Unlock()
-	a.MarkDirty()
+	a.preparingSince, a.liveSince = time.Now(), time.Time{}
+	a.provider, a.attempt = "", ""
+	a.checkingRoute = false
+	return ctx, cancel
+}
 
-	// Retrying replaces the entire session, including the previous LAN
-	// listener. Nothing from a failed attempt is left serving an old token.
-	a.Tracker.CancelAll()
-	a.tunnel.Stop()
-	a.stopPublicServer()
-	a.Access.RevokeSessions()
+// SwitchProvider replaces only the internet connection. Check and retire the
+// attempt under the same lock used to publish an URL. A delayed click cannot
+// tear down an already working link, change the default or start a stopped share.
+func (a *App) SwitchProvider(id, attempt string) error {
 	a.mu.Lock()
-	a.lanURL, a.shareToken, a.publicPort = "", "", 0
-	a.liveSince = time.Time{}
-	a.mu.Unlock()
+	defer a.mu.Unlock()
+	settings := a.Access.Settings()
+	if err := a.canStartLocked(settings); err != nil {
+		return err
+	}
+	if provider.Name(id) == "" || id == a.provider {
+		return errors.New("elige otro proveedor de internet disponible")
+	}
+	canSwitch := a.status == StatusChecking || a.status == StatusStarting ||
+		a.status == StatusInstalling || a.status == StatusError
+	if !canSwitch || a.stopRequested || settings.LocalOnly || a.provider == "" ||
+		attempt == "" || attempt != a.attempt {
+		return errors.New("el estado del enlace ha cambiado. Revisa la sesión actual")
+	}
+	ctx, cancel := a.reserveLocked()
+	settings.Provider = id // for this attempt only
+	a.MarkDirty()
+	go func() {
+		// Wait off the UI thread for the previous runner to stop. If a
+		// simultaneous StopShare won the lock, do not resurrect the share.
+		a.shareMu.Lock()
+		if ctx.Err() != nil {
+			a.shareMu.Unlock()
+			return
+		}
+		a.runShare(ctx, cancel, settings, true)
+	}()
+	return nil
+}
+
+func (a *App) runShare(ctx context.Context, cancel context.CancelFunc, settings access.SettingsView, switching bool) error {
+	defer a.shareMu.Unlock()
+	if !switching {
+		a.Tracker.CancelAll()
+	}
+	a.stopTunnel()
+	if !switching {
+		a.stopLAN()
+		a.Access.RevokeSessions()
+	}
 
 	fail := func(err error) error {
-		a.tunnel.Stop()
+		a.stopTunnel()
 		a.mu.Lock()
 		interrupted := ctx.Err() != nil || a.stopRequested
 		if !interrupted {
@@ -406,40 +488,65 @@ func (a *App) StartShare() error {
 		return err
 	}
 
+	if ctx.Err() != nil {
+		return nil
+	}
+	if !switching {
+		if err := a.startLAN(settings.LocalOnly); err != nil {
+			if settings.LocalOnly {
+				return fail(err)
+			}
+			a.Tracker.Logf("warn", "Red local no disponible. %s", err.Error())
+		}
+	}
+	if settings.LocalOnly {
+		a.mu.Lock()
+		if ctx.Err() == nil && !a.stopRequested {
+			a.status, a.publicURL, a.liveSince = StatusLive, a.lanURL, time.Now()
+		}
+		a.mu.Unlock()
+		a.MarkDirty()
+		return nil
+	}
+
+	// Do not pass the sharing secret to DNS or to the readiness probe.
+	// An unrelated ID identifies the attempt to the desktop UI.
 	token, err := newToken()
 	if err != nil {
 		return fail(err)
 	}
-	if ctx.Err() != nil {
-		return nil
-	}
-	port, err := a.startPublicServer(token)
+	attempt, err := newToken()
 	if err != nil {
 		return fail(err)
 	}
-
-	a.mu.Lock()
-	a.shareToken = token
-	a.publicPort = port
-	a.lanURL = ""
-	if ip := lanIP(); ip != "" {
-		a.lanURL = fmt.Sprintf("http://%s:%d/s/%s", ip, port, token)
+	proof, err := newToken()
+	if err != nil {
+		return fail(err)
 	}
-	a.mu.Unlock()
-
-	installing := tunnel.Locate(a.dataDir) == ""
+	id := settings.Provider
+	runner := a.newTunnel(id)
+	handler := tunnel.PublicHandler(id, proof, a.recipientHandler(token))
+	server, port, err := a.serve("127.0.0.1", handler)
+	if err != nil {
+		return fail(err)
+	}
+	installing := id == provider.Cloudflare && tunnel.Locate(a.dataDir) == ""
 	a.mu.Lock()
+	a.tunnel, a.publicSrv, a.shareToken, a.publicPort = runner, server, token, port
 	if !a.stopRequested && ctx.Err() == nil {
+		a.provider, a.attempt = id, attempt
+		a.status = StatusStarting
 		if installing {
 			a.status = StatusInstalling
-		} else {
-			a.status = StatusStarting
 		}
 	}
 	a.mu.Unlock()
+	if ctx.Err() != nil {
+		return fail(ctx.Err())
+	}
 	a.MarkDirty()
-
-	base, err := a.tunnel.Start(ctx, port, func(err error) { a.onTunnelDied(ctx, err) })
+	a.Tracker.Logf("info", "Conectando con %s…", provider.Name(id))
+	base, err := runner.Start(ctx, port, func(err error) { a.onTunnelDied(ctx, err) })
 	if err != nil {
 		return fail(err)
 	}
@@ -447,41 +554,51 @@ func (a *App) StartShare() error {
 		return fail(ctx.Err())
 	}
 	a.mu.Lock()
-	if !a.stopRequested {
-		a.status = StatusStarting
+	if !a.stopRequested && ctx.Err() == nil && a.status != StatusError {
+		a.status = StatusChecking
 	}
 	a.mu.Unlock()
 	a.MarkDirty()
 
-	// cloudflared announces the URL before Cloudflare publishes its DNS record,
-	// and trycloudflare.com caches NXDOMAIN for 30 minutes. Handing the link
-	// over now would give the first person to open it a link that stays broken
-	// for half an hour, so wait for the name to actually resolve first.
-	waitCtx, cancelWait := context.WithTimeout(ctx, 2*time.Minute)
-	resolved := a.waitDNS(waitCtx, base, a.Tracker.Logf)
-	cancelWait()
-	if !resolved {
-		return fail(errors.New("no se pudo verificar el enlace público; puedes reintentar o usar el enlace de la misma red"))
+	// Quick Tunnels create individual DNS records. The SSH providers use
+	// wildcard DNS, so they go straight to the end-to-end HTTPS check.
+	if id == provider.Cloudflare {
+		checkingSince := time.Now()
+		if !a.waitDNS(ctx, base, a.Tracker.Logf) {
+			if time.Since(checkingSince) >= tunnel.ResolveTimeout {
+				return fail(fmt.Errorf("Cloudflare no ha publicado la dirección en %d minutos. Inténtalo más tarde.", int(tunnel.ResolveTimeout.Minutes())))
+			}
+			return fail(errors.New("No pudimos comprobar la dirección pública. Revisa la conexión a internet o el DNS de tu red."))
+		}
 	}
-	if !a.tunnel.Running() {
+	a.mu.Lock()
+	if ctx.Err() != nil || a.stopRequested {
+		a.mu.Unlock()
+		return fail(ctx.Err())
+	}
+	a.checkingRoute = true
+	a.mu.Unlock()
+	a.MarkDirty()
+	if !a.checkRoute(ctx, base, proof) {
+		return fail(fmt.Errorf("La dirección de %s no responde. Prueba otro proveedor o revisa tu conexión.", provider.Name(id)))
+	}
+	if !runner.Running() {
 		return fail(errors.New("el túnel se cerró antes de que el enlace estuviera listo"))
 	}
-
 	a.mu.Lock()
 	if ctx.Err() != nil || a.stopRequested || a.status == StatusError {
 		a.mu.Unlock()
 		return nil
 	}
 	a.publicURL = base + "/s/" + token
-	url := a.publicURL
 	a.status, a.shareError, a.liveSince = StatusLive, "", time.Now()
 	a.mu.Unlock()
 	a.MarkDirty()
-	a.Tracker.Logf("info", "Enlace listo: %s", url)
+	a.Tracker.Logf("info", "Enlace público listo con %s", provider.Name(id))
 	return nil
 }
 
-// onTunnelDied handles cloudflared exiting without being asked to.
+// onTunnelDied handles the active provider disconnecting unexpectedly.
 func (a *App) onTunnelDied(ctx context.Context, err error) {
 	message := "el túnel se cerró de forma inesperada"
 	if err != nil {
@@ -493,10 +610,15 @@ func (a *App) onTunnelDied(ctx context.Context, err error) {
 		return
 	}
 	a.status, a.shareError, a.publicURL = StatusError, message, ""
+	server, token := a.detachPublicLocked()
 	if a.shareCancel != nil {
 		a.shareCancel()
 	}
 	a.mu.Unlock()
+	if server != nil {
+		server.closeAndWait()
+		a.Access.RevokeLink(token)
+	}
 	a.MarkDirty()
 	a.Tracker.Logf("error", "%s", message)
 }
@@ -521,8 +643,8 @@ func (a *App) StopShare() error {
 	defer a.shareMu.Unlock()
 
 	a.Tracker.CancelAll()
-	a.tunnel.Stop()
-	a.stopPublicServer()
+	a.stopTunnel()
+	a.stopLAN()
 	a.Access.RevokeSessions()
 	a.Tracker.Reset()
 
@@ -533,6 +655,7 @@ func (a *App) StopShare() error {
 	a.publicPort = 0
 	a.liveSince = time.Time{}
 	a.shareCtx, a.shareCancel = nil, nil
+	a.provider, a.attempt = "", ""
 	a.stopRequested = false
 	a.status, a.shareError = StatusStopped, ""
 	a.mu.Unlock()
@@ -562,10 +685,12 @@ func (a *App) OpenPublicPage() error {
 func (a *App) CopyLink() error {
 	a.mu.RLock()
 	url := a.publicURL
+	local := url == a.lanURL
 	live := a.status == StatusLive
+	runner := a.tunnel
 	a.mu.RUnlock()
 
-	if !live || url == "" || !a.tunnel.Running() {
+	if !live || url == "" || (!local && (runner == nil || !runner.Running())) {
 		return errors.New("el enlace público todavía no está listo para copiar")
 	}
 	if !a.native.SetClipboard(url) {
@@ -597,67 +722,101 @@ func (a *App) ShowWindow()     { a.native.ShowWindow() }
 
 // ------------------------------------------------------------- public server
 
-func (a *App) startPublicServer(token string) (int, error) {
-	// Bind every interface so the LAN link is a genuine fallback when
-	// cloudflared cannot be reached. The token in the path is what guards it.
-	listener, err := net.Listen("tcp", "0.0.0.0:0")
-	if err != nil {
-		return 0, fmt.Errorf("no se pudo abrir un puerto local: %w", err)
-	}
+// If startup fails before net/http registers its listener, Close can return
+// before Serve has even run. Join Serve so a retry never leaves that port open.
+type shareServer struct {
+	*http.Server
+	done chan struct{}
+}
 
-	handler := publicweb.New(a.publicAssets, a.Store, a.Tracker, token, publicweb.Options{
+func (s *shareServer) closeAndWait() {
+	_ = s.Close()
+	<-s.done
+}
+
+func (a *App) recipientHandler(token string) http.Handler {
+	return publicweb.New(a.publicAssets, a.Store, a.Tracker, token, publicweb.Options{
 		Access:   a.Access,
 		OnUpload: a.ReceivePaths,
 	})
-	server := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 15 * time.Second,
+}
+
+// LAN and internet have independent listeners, credentials and lifetimes.
+// No provider can reach a LAN path through its loopback forwarding port.
+func (a *App) startLAN(required bool) error {
+	network := a.localNetwork()
+	if network == nil {
+		if required {
+			return errors.New("no se ha encontrado una red local. Conéctate a una red wifi o Ethernet y vuelve a intentarlo")
+		}
+		return nil
+	}
+	token, err := newToken()
+	if err != nil {
+		return err
+	}
+	server, port, err := a.serve(network.IP.String(), subnetOnly(network, a.recipientHandler(token)))
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.lanSrv = server
+	a.lanURL = fmt.Sprintf("http://%s:%d/s/%s", network.IP, port, token)
+	if required {
+		a.shareToken = token
+	}
+	a.mu.Unlock()
+	return nil
+}
+
+func (a *App) serve(host string, handler http.Handler) (*shareServer, int, error) {
+	listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
+	if err != nil {
+		return nil, 0, fmt.Errorf("no se pudo abrir un puerto local: %w", err)
+	}
+	server := &shareServer{Server: &http.Server{
+		Handler: handler, ReadHeaderTimeout: 15 * time.Second,
 		// No WriteTimeout: downloads of large files must be able to run long.
 		IdleTimeout: 60 * time.Second,
-	}
-
-	a.mu.Lock()
-	a.publicSrv = server
-	a.mu.Unlock()
-
+	}, done: make(chan struct{})}
 	go func() {
+		defer close(server.done)
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			a.Tracker.Logf("error", "El servidor local falló: %s", err.Error())
 		}
 	}()
-
-	return listener.Addr().(*net.TCPAddr).Port, nil
+	return server, listener.Addr().(*net.TCPAddr).Port, nil
 }
 
-func (a *App) stopPublicServer() {
+func (a *App) detachPublicLocked() (*shareServer, string) {
+	server, token := a.publicSrv, a.shareToken
+	a.publicSrv, a.publicPort, a.shareToken = nil, 0, ""
+	a.liveSince = time.Time{}
+	return server, token
+}
+
+// Called with shareMu held. Stop() may wait for a callback taking a.mu.
+func (a *App) stopTunnel() {
 	a.mu.Lock()
-	server := a.publicSrv
-	a.publicSrv = nil
+	runner := a.tunnel
+	a.tunnel = nil
+	server, token := a.detachPublicLocked()
 	a.mu.Unlock()
-
-	if server == nil {
-		return
+	if runner != nil {
+		runner.Stop()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	// Cancelled transfers make Shutdown return early; Close finishes the job.
-	if err := server.Shutdown(ctx); err != nil {
-		server.Close()
+	if server != nil {
+		server.closeAndWait()
+		a.Access.RevokeLink(token)
 	}
 }
 
-// lanIP finds the address other machines on the network can reach us at. The
-// UDP socket is never used to send anything; it just resolves the route.
-func lanIP() string {
-	conn, err := net.Dial("udp", "8.8.8.8:80")
-	if err != nil {
-		return ""
+func (a *App) stopLAN() {
+	a.mu.Lock()
+	server := a.lanSrv
+	a.lanSrv, a.lanURL = nil, ""
+	a.mu.Unlock()
+	if server != nil {
+		server.closeAndWait()
 	}
-	defer conn.Close()
-
-	addr, ok := conn.LocalAddr().(*net.UDPAddr)
-	if !ok || addr.IP.IsLoopback() {
-		return ""
-	}
-	return addr.IP.String()
 }

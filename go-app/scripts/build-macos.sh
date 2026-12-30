@@ -107,6 +107,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>$MACOSX_DEPLOYMENT_TARGET</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>File Transfer Easy usa tu red local para compartir y recibir archivos con otros dispositivos.</string>
   <key>NSHighResolutionCapable</key><true/>
   <!-- Accepting every document type is what lets the Dock icon receive
        dropped files, which is how items get added while the window is hidden. -->
@@ -151,22 +153,27 @@ say "Creando el .dmg…"
 STAGING="$WORK_DIR/dmg"
 mkdir -p "$STAGING"
 cp -R "$APP_DIR" "$STAGING/"
+codesign --verify --deep --strict --verbose=2 "$STAGING/$APP_NAME.app"
 ln -s /Applications "$STAGING/Applications"
 cat > "$STAGING/Instalación.txt" <<INSTALL
 File Transfer Easy $VERSION
 
 1. Arrastra File Transfer Easy a Aplicaciones.
-2. Abre la app y añade tus archivos o carpetas.
-3. Espera a que el enlace esté listo, cópialo y envíalo.
+2. En «Tipo de enlace», elige «Público por internet» o «Solo red local».
+3. Añade archivos o carpetas. El enlace se creará automáticamente.
+4. Comparte el enlace o enseña el código QR.
 
 Mantén tu equipo encendido y la app abierta mientras compartes.
 Cerrar la ventana mantiene la app en la barra de menús. Usa Salir para detenerla.
 
 Este paquete de prueba tiene firma ad hoc, sin notarización de Apple.
 Gatekeeper puede bloquearlo en otros equipos. La distribución pública requiere
-Developer ID y notarización; no se modifican las protecciones del sistema.
+Developer ID y notarización.
 
-La primera compartición descarga cloudflared de la fuente oficial de Cloudflare.
+Elige Cloudflare, Pinggy o localhost.run en Configuración → Internet.
+Solo Cloudflare necesita descargar cloudflared si aún no está disponible.
+Si falla la conexión o tarda en publicar, pulsa «Cambiar proveedor».
+«Solo red local» usa HTTP sin cifrar. Úsalo en una red de confianza.
 INSTALL
 
 DMG="$DIST/FileTransferEasy-$VERSION.dmg"
@@ -178,8 +185,11 @@ hdiutil create \
 hdiutil verify "$DMG" >/dev/null
 rm -rf "$FINAL_APP"
 mv "$APP_DIR" "$FINAL_APP"
-xattr -cr "$FINAL_APP"
-codesign --verify --deep --strict --verbose=2 "$FINAL_APP"
+# File Provider may immediately add FinderInfo in a synced working tree.
+# The strict checks run on the clean bundle and on the actual DMG staging
+# copy. Check every signed byte again in dist without stripping sync metadata.
+codesign --verify --deep --verbose=2 "$FINAL_APP"
+diff -qr "$STAGING/$APP_NAME.app" "$FINAL_APP"
 (cd "$DIST" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
 say "Listo:"

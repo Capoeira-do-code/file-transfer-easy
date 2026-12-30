@@ -1,6 +1,27 @@
 package activity
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+func TestIdleTickPublishesPresenceTransitionsOnce(t *testing.T) {
+	tracker := New(nil)
+	tracker.Visit("192.0.2.10", "test browser")
+	now := time.Now()
+	if tracker.Tick(now) {
+		t.Fatal("idle heartbeat should not send a frame")
+	}
+	if !tracker.Tick(now.Add(onlineWindow+time.Second)) || tracker.Tick(now.Add(onlineWindow+2*time.Second)) {
+		t.Fatal("expected a single offline transition")
+	}
+	if !tracker.Tick(now.Add(visitorTTL + time.Second)) {
+		t.Fatal("no frame requested when an idle visitor expired")
+	}
+	if visitors, _, _, _ := tracker.Snapshot(); len(visitors) != 0 {
+		t.Fatal("expired visitor remains present")
+	}
+}
 
 func TestForgottenVisitorStaysRemovedUntilPageReopens(t *testing.T) {
 	tracker := New(nil)

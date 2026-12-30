@@ -24,7 +24,6 @@ const startTimeout = 45 * time.Second
 // session is one cloudflared process and the plumbing that watches it.
 type session struct {
 	cmd     *exec.Cmd
-	writer  *io.PipeWriter
 	exited  chan struct{}
 	stopped bool // guarded by Runner.mu; belongs to this process only
 }
@@ -71,6 +70,9 @@ func (r *Runner) Start(ctx context.Context, port int, onExit func(error)) (strin
 
 	localTarget := "http://127.0.0.1:" + strconv.Itoa(port)
 	cmd := exec.CommandContext(ctx, binary, "tunnel", "--no-autoupdate", "--url", localTarget)
+	// A helper inheriting cloudflared's standard streams must not keep
+	// cmd.Wait blocked after the process has exited.
+	cmd.WaitDelay = 2 * time.Second
 	hideConsoleWindow(cmd)
 
 	// cloudflared splits its output across stdout and stderr, and prints the
@@ -85,13 +87,17 @@ func (r *Runner) Start(ctx context.Context, port int, onExit func(error)) (strin
 		return "", errors.New("no se pudo iniciar cloudflared: " + err.Error())
 	}
 
-	current := &session{cmd: cmd, writer: writer, exited: make(chan struct{})}
+	current := &session{cmd: cmd, exited: make(chan struct{})}
 	r.mu.Lock()
 	r.current = current
 	r.mu.Unlock()
 
 	urls := make(chan string, 1)
-	go r.drain(reader, urls)
+	go func() {
+		// If scanning fails, release the writer instead of blocking cmd.Wait.
+		defer reader.Close()
+		r.drain(reader, urls)
+	}()
 
 	var waitErr error
 	go func() {
@@ -119,10 +125,13 @@ func (r *Runner) Start(ctx context.Context, port int, onExit func(error)) (strin
 		return "", ctx.Err()
 
 	case url := <-urls:
-		r.logf("info", "Túnel activo: %s", url)
+		r.logf("info", "Cloudflare ha asignado una dirección al túnel")
 		return url, nil
 
 	case <-current.exited:
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		if waitErr != nil {
 			return "", errors.New("cloudflared terminó de forma inesperada: " + waitErr.Error())
 		}

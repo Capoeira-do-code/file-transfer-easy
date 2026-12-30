@@ -7,9 +7,7 @@
 # Wails v3 talks to WebView2 through pure-Go bindings, so no C toolchain is
 # needed. cloudflared is not bundled: the app downloads it on first use.
 #
-# To build only the .exe, scripts/build-windows.sh cross-compiles it from
-# macOS or Linux. This script exists for the NSIS installer, which does need
-# to run on Windows.
+# scripts/build-windows.sh builds the same artifacts from macOS or Linux.
 
 [CmdletBinding()]
 param(

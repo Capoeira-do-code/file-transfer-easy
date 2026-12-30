@@ -3,6 +3,7 @@ package publicweb
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -319,5 +320,36 @@ func TestContentDispositionHandlesUnicode(t *testing.T) {
 	}
 	if !strings.Contains(got, "filename*=UTF-8''") {
 		t.Errorf("falta la forma codificada: %q", got)
+	}
+}
+
+func TestPageAssetCompressionRespectsBrowserNegotiation(t *testing.T) {
+	data := bytes.Repeat([]byte("window.FTE=true;"), 300)
+	for _, enc := range []string{"", "gzip;q=0, br", "gzip, deflate, br, zstd"} {
+		r := httptest.NewRequest("GET", "/assets/app.js", nil)
+		r.Header.Set("Accept-Encoding", enc)
+		w := httptest.NewRecorder()
+		writePageAsset(w, r, data)
+		if w.Header().Get("Vary") != "Accept-Encoding" {
+			t.Fatal("missing vary")
+		}
+		if enc != "gzip, deflate, br, zstd" {
+			if w.Header().Get("Content-Encoding") != "" || !bytes.Equal(w.Body.Bytes(), data) {
+				t.Fatalf("unsupported encoding: %q", enc)
+			}
+			continue
+		}
+		if w.Header().Get("Content-Encoding") != "gzip" || w.Body.Len() >= len(data) {
+			t.Fatal("expected compressed response")
+		}
+		reader, err := gzip.NewReader(w.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil || !bytes.Equal(got, data) {
+			t.Fatal("incorrect compressed response")
+		}
 	}
 }

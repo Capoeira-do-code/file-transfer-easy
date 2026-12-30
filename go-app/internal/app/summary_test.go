@@ -79,12 +79,12 @@ func TestActivityLine(t *testing.T) {
 		{
 			"con visitantes y descargas",
 			Summary{Status: StatusLive, Online: 2, Active: 1},
-			"Compartiendo · 2 viendo · 1 descarga",
+			"Compartiendo · 2 viendo · 1 transferencia",
 		},
 		{
 			"varias descargas",
 			Summary{Status: StatusLive, Online: 2, Active: 4},
-			"Compartiendo · 2 viendo · 4 descargas",
+			"Compartiendo · 2 viendo · 4 transferencias",
 		},
 	}
 	for _, testCase := range cases {
@@ -105,5 +105,27 @@ func TestTooltipFallsBackToStatus(t *testing.T) {
 	live := Summary{Status: StatusLive, Online: 1}
 	if got := live.Tooltip(); got != "File Transfer Easy · Compartiendo · 1 viendo" {
 		t.Errorf("tooltip inesperado: %q", got)
+	}
+}
+
+func TestTrayAvailability(t *testing.T) {
+	for _, step := range []struct {
+		s                             Summary
+		start, stop, local, preparing bool
+	}{
+		{Summary{Status: StatusIdle}, false, false, false, false},
+		{Summary{Status: StatusIdle, Receiving: true}, true, false, false, false},
+		{Summary{Status: StatusStopped, Items: 1}, true, false, false, false},
+		{Summary{Status: StatusChecking, LANURL: "lan"}, false, true, true, true},
+		{Summary{Status: StatusError, Items: 1, LANURL: "lan"}, true, true, true, false},
+		{Summary{Status: StatusError, Items: 1}, true, false, false, false},
+		{Summary{Status: StatusLive, URL: "lan", LANURL: "lan", LocalOnly: true}, false, true, false, false},
+		{Summary{Status: StatusLive, URL: "public", LANURL: "lan"}, false, true, true, false},
+		{Summary{Status: StatusStopping, LANURL: "lan"}, false, false, false, false},
+	} {
+		s := step.s
+		if s.CanStart() != step.start || s.CanStop() != step.stop || s.CanCopyLocal() != step.local || s.IsPreparing() != step.preparing {
+			t.Errorf("wrong tray actions for %+v", s)
+		}
 	}
 }

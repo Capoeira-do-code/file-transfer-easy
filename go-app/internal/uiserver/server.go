@@ -79,13 +79,26 @@ func New(core *app.App, assets fs.FS, token string) *Server {
 		return core.RevealItem(body.ID)
 	}))
 	mux.HandleFunc("POST /api/share/start", s.action(func(*http.Request) error {
-		return core.StartShare()
+		return core.BeginShare()
+	}))
+	mux.HandleFunc("POST /api/share/switch", s.action(func(r *http.Request) error {
+		var body struct {
+			Provider string `json:"provider"`
+			Attempt  string `json:"attempt"`
+		}
+		if err := decode(r, &body); err != nil {
+			return err
+		}
+		return core.SwitchProvider(body.Provider, body.Attempt)
 	}))
 	mux.HandleFunc("POST /api/share/stop", s.action(func(*http.Request) error {
 		return core.StopShare()
 	}))
 	mux.HandleFunc("POST /api/share/copy", s.action(func(*http.Request) error {
 		return core.CopyLink()
+	}))
+	mux.HandleFunc("POST /api/share/copy-local", s.action(func(*http.Request) error {
+		return core.CopyLocalLink()
 	}))
 	mux.HandleFunc("POST /api/share/open", s.action(func(*http.Request) error {
 		return core.OpenPublicPage()
@@ -221,6 +234,8 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 	switch path.Ext(name) {
 	case ".js":
 		contentType = "text/javascript; charset=utf-8"
+	case ".svg":
+		contentType = "image/svg+xml"
 	case ".css":
 		contentType = "text/css; charset=utf-8"
 	default:
@@ -240,6 +255,9 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleQR(w http.ResponseWriter, r *http.Request) {
 	url := s.core.PublicURL()
+	if r.URL.Query().Get("network") == "local" {
+		url = s.core.LocalURL()
+	}
 	if url == "" {
 		http.Error(w, "Todavía no hay enlace", http.StatusNotFound)
 		return

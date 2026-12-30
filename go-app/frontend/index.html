@@ -1,136 +1,320 @@
 <!doctype html>
 <html lang="es" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%235850d9%22%2F%3E%3Cpath%20d%3D%22M32%2040V16m-10%2010%2010-10%2010%2010M13%2038v10a3%203%200%200%200%203%203h32a3%203%200%200%200%203-3V38%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
-<title>File Transfer Easy</title>
-<script>window.__FTE_TOKEN__="__FTE_TOKEN__";try{document.documentElement.dataset.theme=localStorage.getItem("fte-theme")==="dark"?"dark":"light";}catch(e){}</script>
-<link rel="stylesheet" href="app.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='9' fill='%23295de8'/%3E%3Cpath d='M7 12H24L19 7M25 20H8L13 25' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>File Transfer Easy</title>
+  <script>
+    window.__FTE_TOKEN__="__FTE_TOKEN__";
+    try { document.documentElement.dataset.theme = localStorage.getItem('fte-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.4 13.6"/><path d="M21 3l-6.6 18-3.8-7.6L3 9.6 21 3z"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.3a2 2 0 0 1 1.6.8l1 1.4a2 2 0 0 0 1.6.8h5.5A2.5 2.5 0 0 1 21 10.5v6A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a2 2 0 0 0 2 2h4"/><path d="M19.5 9.2V18a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3H14z"/></symbol>
-  <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16M4 8.5V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5"/><path d="M5.6 8.5V18A2.5 2.5 0 0 0 8.1 20.5h7.8A2.5 2.5 0 0 0 18.4 18V8.5"/><path d="M10.4 12.6h3.2"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5v13M5.5 12h13"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 6.8h15.6"/><path d="M9.6 6.8V5.4A1.5 1.5 0 0 1 11.1 3.9h1.8a1.5 1.5 0 0 1 1.5 1.5v1.4"/><path d="M6.6 6.8l.8 11.3a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9l.8-11.3"/><path d="M10.4 10.4v5.6M13.6 10.4v5.6"/></symbol>
-  <symbol id="i-reveal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.4 8.4"/><path d="M18.5 14.4V18a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 18V8.5A2.5 2.5 0 0 1 6.5 6h3.6"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9.6A2.6 2.6 0 0 1 11.6 7h5.8A2.6 2.6 0 0 1 20 9.6v5.8A2.6 2.6 0 0 1 17.4 18h-5.8A2.6 2.6 0 0 1 9 15.4z"/><path d="M15 7v-.6A2.4 2.4 0 0 0 12.6 4H6.4A2.4 2.4 0 0 0 4 6.4v6.2A2.4 2.4 0 0 0 6.4 15H7"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M3.5 9.2h17M3.5 14.8h17"/><path d="M12 3c2.4 2.7 3.7 5.7 3.7 9S14.4 18.3 12 21c-2.4-2.7-3.7-5.7-3.7-9S9.6 5.7 12 3z"/></symbol>
-  <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 10.4a10.5 10.5 0 0 1 14.8 0"/><path d="M7.7 13.6a6.1 6.1 0 0 1 8.6 0"/><path d="M10.8 16.8a1.7 1.7 0 0 1 2.4 0"/></symbol>
-  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 20v-1.6a4.3 4.3 0 0 0-4.3-4.3H7.3A4.3 4.3 0 0 0 3 18.4V20"/><path d="M9.25 11.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z"/><path d="M21 20v-1.6a4.3 4.3 0 0 0-3.2-4.15"/><path d="M15.2 4.25a4.3 4.3 0 0 1 0 6.9"/></symbol>
-  <symbol id="i-user-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 20v-1.5a4.2 4.2 0 0 0-4.2-4.2H6.7A4.2 4.2 0 0 0 2.5 18.5V20"/><path d="M8.45 10.9a3.45 3.45 0 1 0 0-6.9 3.45 3.45 0 0 0 0 6.9z"/><path d="M17 11.4h4.5"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8v10.4"/><path d="M8 10.4l4 4 4-4"/><path d="M4.6 18.6h14.8"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 4.4 3.4 17a1.6 1.6 0 0 0 1.4 2.4h14.4a1.6 1.6 0 0 0 1.4-2.4L13.4 4.4a1.6 1.6 0 0 0-2.8 0z"/><path d="M12 9.2v4.2M12 16.4v.3"/></symbol>
-  <symbol id="i-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
-  <symbol id="i-tray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v8.6"/><path d="M8.6 8.8l3.4 3.4 3.4-3.4"/><path d="M4.5 14.2v2.3A2.5 2.5 0 0 0 7 19h10a2.5 2.5 0 0 0 2.5-2.5v-2.3"/></symbol>
-  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.6 6.5h.01M4.6 12h.01M4.6 17.5h.01"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5l3.6 3.6L5 14.7"/><path d="M11.6 15.6h7"/></symbol>
-  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3-.6 2.2-2 .9-2-.7-2 3.4 1.6 1.6-.2 2.2L2 14l2 3.5 2.1-.6 1.8 1.3.3 2.3h4l.7-2.2 2-.9 2.1.7 2-3.5-1.6-1.6.2-2.2 1.8-1.4-2-3.4-2.2.6-1.8-1.3L13 3z"/><circle cx="10.5" cy="11.7" r="3"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
-  <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></symbol>
-  <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path fill="currentColor" stroke="none" d="M12 4a8 8 0 0 1 0 16z"/></symbol>
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 8h17l-5-5M21 16H4l5 5" stroke-width="2.65"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v5h5M3 9a9 9 0 1 1 .6 7M12 7v5l3 2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2.5 7a2 2 0 0 1 2-2h5l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5V9h6M20 9v10.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2h8Z"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="4" rx="1"/><path d="M4 8v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8a15 15 0 0 1 20 0M5 11.6a10.5 10.5 0 0 1 14 0M8.2 15a5.6 5.6 0 0 1 7.6 0M12 19h.01" stroke-width="2.1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 4 5v1"/></symbol>
+  <symbol id="i-user-minus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 11h5"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.6 4.4 3 17.5A1.7 1.7 0 0 0 4.5 20h15a1.7 1.7 0 0 0 1.5-2.5L13.4 4.4a1.6 1.6 0 0 0-2.8 0ZM12 9v4M12 16v.2"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><path d="M12 3v10m-4-4 4 4 4-4M7 5H5l-3 9v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4l-3-9h-2M2 14h5l2 3h6l2-3h5"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 2-.8 2.7-2 .9-2.6-.8-2.1 3.6 2 2.1v3l-2 2.1 2.1 3.6 2.6-.8 2 .9L10 22h4l.8-2.7 2-.9 2.6.8 2.1-3.6-2-2.1v-3l2-2.1-2.1-3.6-2.6.8-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.25"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5ZM8.5 12l2.5 2.5 5-5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 7 3-3a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3M8 16l8-8"/></symbol>
+  <symbol id="i-hide" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M12 8v8m-3.5-3.5L12 16l3.5-3.5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
 </svg>
+
 <div class="app">
   <header class="topbar" id="topbar">
-    <div class="brand"><span class="brandmark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-brand"/></svg></span><span class="brand-name">File Transfer Easy</span></div>
+    <div class="brand">
+      <svg width="31" height="31" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs><linearGradient id="brand-shine" x1="0" x2=".2" y1="0" y2="1"><stop stop-color="#508aff"/><stop offset="1" stop-color="#1645d6"/></linearGradient></defs>
+        <rect width="32" height="32" rx="8" fill="url(#brand-shine)"/>
+        <path d="M7 12H24L19 7M25 20H8L13 25" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      File Transfer Easy
+    </div>
     <div class="topbar-right">
-      <span class="chip" id="reconnect" role="status" hidden><span class="chip-dot"></span>Reconectando…</span>
-      <button type="button" class="btn btn-sm btn-ghost nodrag" id="btn-preview" disabled><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reveal"/></svg>Vista pública</button>
-      <button type="button" class="btn btn-sm btn-ghost nodrag" id="btn-hide" title="Ocultar la ventana y seguir compartiendo"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tray"/></svg>Ocultar</button>
-      <button type="button" class="iconbtn btn-ghost nodrag" id="btn-theme" aria-label="Cambiar a tema oscuro" title="Cambiar tema"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme"/></svg></button>
-      <button type="button" class="iconbtn btn-ghost nodrag" id="btn-settings" aria-label="Configuración" title="Configuración"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <span class="chip" id="reconnect" role="status" hidden><span class="statuspill-dot"></span>Reconectando…</span>
+      <button class="btn btn-ghost" id="btn-preview" disabled hidden><svg class="ico" aria-hidden="true"><use href="#i-reveal"/></svg>Vista previa</button>
+      <button class="btn btn-ghost" id="btn-history" data-open="history"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Historial</button>
+      <span class="separator"></span>
+      <button class="iconbtn btn-ghost" id="btn-hide" aria-label="Ocultar ventana" title="Ocultar la ventana y seguir compartiendo"><svg class="ico" aria-hidden="true"><use href="#i-hide"/></svg></button>
+      <button class="iconbtn btn-ghost" id="btn-theme" aria-label="Cambiar a tema oscuro" title="Cambiar tema"><svg class="ico moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <button class="iconbtn btn-ghost" id="btn-settings" aria-label="Configuración" title="Configuración"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
   </header>
   <main class="stage" id="stage" tabindex="-1">
-    <section id="request-panel" class="request-panel" aria-label="Solicitudes de acceso" hidden><div class="request-heading"><h2>Solicitudes de acceso</h2><span id="request-count" class="count"></span></div><ul id="request-list"></ul></section>
-    <section class="empty" id="view-empty">
-
-      <div class="dropzone">
-        <div class="empty-actions">
-          <button type="button" class="btn btn-primary" data-act="add-files"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="spin" aria-hidden="true"></span><span class="btn-label">Añadir archivos</span></button>
-          <button type="button" class="btn" data-act="add-folder"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg><span class="spin" aria-hidden="true"></span><span class="btn-label">Añadir carpeta</span></button>
-        </div>
-        <div class="empty-placeholder">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg>
-          <h2 class="empty-title">No hay archivos</h2>
-          <p class="empty-sub" id="drop-hint">Arrastra archivos o carpetas hasta esta lista.</p><button type="button" class="btn btn-primary receive-link" id="btn-receive" hidden>Crear enlace para recibir archivos</button>
-        </div>
-        <p class="shortcut-hint"><kbd class="k-mac">⌘ O</kbd><kbd class="k-win">Ctrl + O</kbd> para elegir archivos <span>·</span> <kbd class="k-mac">⇧ ⌘ O</kbd><kbd class="k-win">Ctrl + Mayús + O</kbd> para carpetas</p>
-      </div>
-
-
+    <section id="request-panel" class="request-panel" aria-label="Solicitudes de acceso" hidden>
+      <header class="request-heading"><h2>Solicitudes de acceso</h2><span id="request-count" class="count"></span></header>
+      <ul id="request-list"></ul>
     </section>
-    <div class="content" id="view-active" hidden>
+    <section class="empty" id="view-empty">
+      <div class="dropzone">
+        <img class="artwork" src="folder.svg" width="384" height="196" alt="" draggable="false">
+        <h1>Arrastra aquí archivos o carpetas</h1>
+        <p id="drop-hint">Al añadirlos, se creará un enlace para compartirlos por internet.</p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" data-act="add-files"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span class="spin"></span>Añadir archivos</button>
+          <button class="btn" data-act="add-folder"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="spin"></span>Añadir carpeta</button>
+        </div>
+        <button class="btn btn-ghost" id="btn-receive" hidden><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg>Crear enlace para recibir</button>
+      </div>
+      <nav class="preferences" aria-label="Preferencias del enlace">
+        <div class="network-choice" role="group" aria-label="Tipo de enlace">
+          <span id="network-summary">Público por internet</span>
+          <div class="segmented">
+            <button type="button" id="quick-internet" aria-pressed="true" title="Compartir por internet"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-globe"/></svg>Internet</button>
+            <button type="button" id="quick-local" aria-pressed="false" title="Solo en tu red de confianza mediante HTTP"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-wifi"/></svg>Red local</button>
+          </div>
+        </div>
+        <button data-open="security" id="quick-security">
+          <svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>
+          <span>Acceso<small id="access-summary">Cualquiera con el enlace</small></span>
+          <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg>
+        </button>
+        <button data-open="receiving" id="quick-receive">
+          <svg class="ico" aria-hidden="true"><use href="#i-tray"/></svg>
+          <span>Recibir archivos<small id="receive-summary">Desactivado</small></span>
+          <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg>
+        </button>
+      </nav>
+    </section>
 
+    <div class="content" id="view-active" hidden>
       <section class="linkcard" id="linkcard" aria-label="Enlace para compartir">
         <div class="linkcard-main">
-          <div class="linkcard-head"><h2 id="link-title">Preparando enlace</h2><span class="statuspill is-neutral" id="status-pill"><span class="statuspill-dot" aria-hidden="true"></span><span id="status-text" role="status">Listo</span></span><span class="since" id="share-since" hidden></span><button type="button" class="btn btn-sm" id="btn-share-toggle"><span class="btn-label">Compartir</span></button></div>
+          <header class="linkcard-head">
+            <h1 id="link-title">Preparando enlace</h1>
+            <span class="time-elapsed" id="time-elapsed" title="Tiempo transcurrido" hidden></span>
+            <span class="statuspill is-neutral" id="status-pill"><span class="statuspill-dot"></span><span id="status-text" role="status">Listo</span></span>
+            <span class="since" id="share-since" hidden></span>
+            <div class="link-actions">
+              <button class="btn btn-sm btn-ghost" id="btn-provider" aria-haspopup="dialog" hidden><svg class="ico" aria-hidden="true"><use href="#i-brand"/></svg>Cambiar proveedor</button>
+              <button class="btn btn-sm" id="btn-share-toggle"><span class="btn-label">Compartir</span></button>
+            </div>
+          </header>
           <p class="link-description" id="link-description">Comprobando la conexión.</p>
-          <div class="urlrow"><div class="urlpill" id="url-pill"><svg class="ico urlpill-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"/></svg><span class="urlpill-text mono" id="url-text" hidden></span><span class="urlpill-hint" id="url-hint">Preparando el enlace…</span><span class="skeleton" id="url-skeleton" aria-hidden="true" hidden></span></div><div class="urlactions"><button type="button" class="btn btn-primary btn-lg copybtn" id="btn-copy" disabled><svg class="ico ico-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico ico-done" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span class="btn-label" id="copy-label">Copiar enlace</span></button><button type="button" class="iconbtn" id="btn-open" disabled title="Abrir enlace público" aria-label="Abrir enlace público"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reveal"/></svg></button></div></div>
-          <p class="errorbox" id="share-error" role="alert" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"/></svg><span id="share-error-text"></span><button type="button" class="btn btn-sm" id="btn-retry">Reintentar</button></p>
-          <div class="linkcard-foot" id="link-foot" hidden><span class="lanline" id="lan-line" hidden><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wifi"/></svg><span>En la misma red</span><span class="mono" id="lan-url" tabindex="0"></span></span></div>
+          <ol class="link-progress" id="link-progress" aria-label="Preparación del enlace" hidden>
+            <li id="phase-connect">Conexión</li>
+            <li id="phase-publish">Publicación</li>
+            <li id="phase-live">Enlace listo</li>
+          </ol>
+          <div class="urlrow">
+            <div class="urlpill" id="url-pill">
+              <svg class="ico" aria-hidden="true"><use href="#i-link"/></svg>
+              <span class="mono" id="url-text" hidden></span>
+              <button class="iconbtn btn-ghost" id="btn-open" disabled title="Abrir enlace" aria-label="Abrir enlace"><svg class="ico" aria-hidden="true"><use href="#i-reveal"/></svg></button>
+            </div>
+            <button class="btn btn-primary copybtn" id="btn-copy" disabled>
+              <svg class="ico ico-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico ico-done" aria-hidden="true"><use href="#i-check"/></svg>
+              <span id="copy-label" aria-live="polite">Copiar enlace</span>
+            </button>
+          </div>
+          <p class="errorbox" id="share-error" role="alert" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span id="share-error-text"></span><button class="btn btn-sm" id="btn-retry">Reintentar</button>
+          </p>
+          <div class="linkcard-foot" id="link-foot" hidden>
+            <div class="lanline" id="lan-line" hidden>
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-wifi"/></svg>
+              <span class="lan-label" id="lan-label">Red local</span><span class="mono" id="lan-url"></span>
+              <button class="iconbtn iconbtn-sm" id="btn-copy-local" aria-label="Copiar enlace local" title="Copiar enlace local"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar enlace local</span></button>
+              <button class="btn btn-ghost btn-sm" id="btn-network-qr" hidden>Ver QR local</button>
+            </div>
+          </div>
         </div>
-        <figure class="qrwrap" id="qr-wrap" hidden><img class="qr" id="qr-img" alt="Código QR para abrir el enlace público" width="112" height="112"><figcaption>Abrir en el móvil</figcaption></figure>
+        <button class="qrwrap" id="qr-wrap" title="Ampliar código QR" aria-label="Ampliar código QR" hidden>
+          <img class="qr" id="qr-img" alt="" width="112" height="112">
+          <span><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span id="qr-caption">Ampliar QR</span></span>
+        </button>
       </section>
+
       <div class="columns">
         <section class="panel panel-items" aria-label="Archivos compartidos">
-          <header class="panel-head"><div><h2 class="panel-title">Archivos</h2><p class="panel-meta" id="items-totals"></p></div><div class="panel-actions"><button type="button" class="btn btn-sm" data-act="add-files" title="Añadir archivos"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="spin" aria-hidden="true"></span><span class="btn-label">Añadir archivos</span></button><button type="button" class="btn btn-sm" data-act="add-folder" title="Añadir carpeta"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg><span class="spin" aria-hidden="true"></span><span class="btn-label">Añadir carpeta</span></button></div></header>
-          <ul class="list list-items scroller" id="items-list"></ul><p class="empty-line" id="items-none" hidden></p><footer class="panel-foot"><span id="security-summary"></span><button type="button" class="btn btn-sm btn-ghost" id="btn-clear"><span class="btn-label">Vaciar</span></button></footer>
+          <header class="panel-head">
+            <div><h2>Archivos</h2><p class="panel-meta" id="items-totals"></p></div>
+            <div class="panel-actions">
+              <button class="btn btn-sm" data-act="add-files"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span class="spin"></span>Añadir archivos</button>
+              <button class="btn btn-sm" data-act="add-folder"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="spin"></span>Añadir carpeta</button>
+            </div>
+          </header>
+          <ul class="list-items scroller" id="items-list"></ul>
+          <p class="empty-line" id="items-none" hidden></p>
+          <div class="drop-more" id="drop-more" hidden>
+            <svg class="ico ico-sm" aria-hidden="true"><use href="#i-plus"/></svg>
+            <span>Arrastra más archivos aquí<span class="mac-only"> o al icono <svg class="ico ico-sm" role="img" aria-label="de File Transfer Easy"><use href="#i-brand"/></svg> de la barra de menús</span>.</span>
+          </div>
+          <footer class="panel-foot">
+            <button class="btn btn-sm btn-ghost" data-open="security"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-shield"/></svg><span id="security-summary"></span></button>
+            <button class="btn btn-sm btn-ghost" data-open="receiving" id="active-receive"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-tray"/></svg><span>Recepción</span></button>
+            <button class="btn btn-sm btn-ghost is-danger" id="btn-clear"><span class="btn-label">Vaciar</span></button>
+          </footer>
         </section>
-        <section class="panel panel-activity" aria-label="Actividad de la sesión"><header class="panel-head"><h2 class="panel-title">Actividad</h2></header><div class="subhead"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><h3>Transferencias</h3><span class="count" id="tr-count">0</span></div><ul class="list list-transfers scroller" id="transfers-list"></ul><p class="empty-line" id="transfers-empty">Sin descargas</p><div class="subpanel"><div class="subhead"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"/></svg><h3>Visitantes</h3><span class="count" id="vi-count">0</span></div><ul class="list list-visitors scroller" id="visitors-list"></ul><p class="empty-line" id="visitors-empty">Sin visitantes</p></div></section>
+        <section class="panel panel-activity" aria-label="Actividad de la sesión">
+          <header class="panel-head"><h2>Actividad</h2><span class="panel-meta" id="session-bytes"></span></header>
+          <div class="subhead"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-download"/></svg><h3>Transferencias</h3><span class="count" id="tr-count">0</span></div>
+          <ul class="list-transfers scroller" id="transfers-list"></ul>
+          <p class="empty-line" id="transfers-empty">Aún no hay transferencias.</p>
+          <div class="subpanel">
+            <div class="subhead"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-users"/></svg><h3>Visitantes</h3><span class="count" id="vi-count">0</span></div>
+            <ul class="list-visitors scroller" id="visitors-list"></ul>
+            <p class="empty-line" id="visitors-empty">Nadie ha abierto el enlace.</p>
+          </div>
+        </section>
       </div>
-      <section class="statbar" aria-label="Resumen de sesión"><span class="statbit"><strong id="st-downloads">0</strong> descargas</span><span class="statbit"><strong id="st-bytes">0 B</strong> enviados</span><span class="statbit"><strong id="st-visitors">0</strong> visitantes</span><span class="statbit"><strong id="st-active">0</strong> en curso</span></section>
-      <details class="logbox" id="logbox"><summary><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-terminal"/></svg>Registro de la sesión<span class="count" id="log-count">0</span></summary><div class="loglines mono scroller" id="log-lines"></div></details>
-
+      <details class="logbox" id="logbox">
+        <summary>
+          <svg class="ico ico-sm" aria-hidden="true"><use href="#i-terminal"/></svg>Registro de sesión
+          <svg class="ico ico-sm caret" aria-hidden="true"><use href="#i-next"/></svg>
+          <span class="statbar" id="session-stats"></span>
+        </summary>
+        <div class="loglines mono scroller" id="log-lines"></div>
+      </details>
     </div>
   </main>
 </div>
-<div class="veil" id="veil" aria-hidden="true"><div class="veil-inner"><svg class="ico" viewBox="0 0 24 24"><use href="#i-plus"/></svg><strong>Suelta para compartir</strong><span>Se añadirán a la lista</span></div></div>
+
+<div class="veil" id="veil" aria-hidden="true">
+  <div class="veil-inner">
+    <svg class="ico"><use href="#i-plus"/></svg><strong>Suelta para compartir</strong><span>Se añadirán a la lista</span>
+  </div>
+</div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <div id="item-menu" class="context-menu" role="menu" aria-label="Acciones del elemento" hidden></div>
-<dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
-  <form id="settings-form">
-    <header class="dialog-head"><h2 id="settings-title">Configuración</h2><button type="button" class="iconbtn btn-ghost" id="settings-close" aria-label="Cerrar configuración">×</button></header>
+
+<dialog id="qr-dialog" aria-labelledby="qr-title">
+  <header class="dialog-head">
+    <h2 id="qr-title">Abrir en otro dispositivo</h2>
+    <button class="iconbtn btn-ghost" id="qr-close" aria-label="Cerrar código QR"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </header>
+  <img id="qr-big" alt="Código QR del enlace" width="320" height="320">
+  <p id="qr-hint"></p>
+</dialog>
+<dialog id="provider-dialog" aria-labelledby="provider-title" aria-describedby="provider-reason provider-impact">
+  <header class="dialog-head">
+    <h2 id="provider-title">Cambiar de proveedor</h2>
+    <button class="iconbtn btn-ghost" id="provider-close" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="provider-body">
+    <p id="provider-reason" aria-live="polite"></p>
+    <div class="provider-options" id="provider-options" role="radiogroup" aria-label="Proveedor para esta sesión"></div>
+    <p id="provider-impact" class="field-hint"></p>
+    <p id="provider-error" class="form-error" role="alert" hidden></p>
+  </div>
+  <footer class="dialog-foot">
+    <label class="check-field"><input type="checkbox" id="provider-hide">No volver a mostrar</label>
+    <button class="btn" id="provider-cancel" autofocus>Seguir esperando</button>
+    <button class="btn btn-primary" id="provider-confirm"><span class="spin"></span><span id="provider-confirm-label">Cambiar</span></button>
+  </footer>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form" novalidate>
+    <header class="dialog-head">
+      <h2 id="settings-title">Configuración</h2>
+      <button type="button" class="iconbtn btn-ghost" id="settings-close" aria-label="Cerrar configuración"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
     <div class="settings-body">
-      <nav class="settings-tabs" role="tablist" aria-label="Secciones de configuración">
-        <button type="button" role="tab" id="tab-general" aria-controls="settings-general" aria-selected="true" data-settings-tab="general">General</button>
-        <button type="button" role="tab" id="tab-security" aria-controls="settings-security" aria-selected="false" tabindex="-1" data-settings-tab="security">Seguridad</button>
-        <button type="button" role="tab" id="tab-receiving" aria-controls="settings-receiving" aria-selected="false" tabindex="-1" data-settings-tab="receiving">Recepción</button>
-        <button type="button" role="tab" id="tab-history" aria-controls="settings-history" aria-selected="false" tabindex="-1" data-settings-tab="history">Historial</button>
+      <nav class="settings-tabs" role="tablist" aria-label="Secciones de configuración" aria-orientation="vertical">
+        <button type="button" role="tab" id="tab-general" aria-controls="settings-general" aria-selected="true" data-settings-tab="general"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>General</button>
+        <button type="button" role="tab" id="tab-internet" aria-controls="settings-internet" aria-selected="false" tabindex="-1" data-settings-tab="internet"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg>Internet</button>
+        <button type="button" role="tab" id="tab-security" aria-controls="settings-security" aria-selected="false" tabindex="-1" data-settings-tab="security"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Seguridad</button>
+        <button type="button" role="tab" id="tab-receiving" aria-controls="settings-receiving" aria-selected="false" tabindex="-1" data-settings-tab="receiving"><svg class="ico" aria-hidden="true"><use href="#i-tray"/></svg>Recepción</button>
+        <button type="button" role="tab" id="tab-history" aria-controls="settings-history" aria-selected="false" tabindex="-1" data-settings-tab="history"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Historial</button>
       </nav>
-      <div class="settings-content">
+      <div class="settings-content scroller">
         <section id="settings-general" role="tabpanel" aria-labelledby="tab-general" class="settings-page">
-          <h3>Apariencia y página pública</h3>
-          <label class="field">Tema<select id="setting-theme"><option value="light">Claro</option><option value="dark">Oscuro</option></select><small>Se aplica a la app y a la página compartida.</small></label>
-          <label class="field">Título de la página<input id="setting-title" type="text" maxlength="120" placeholder="Archivos compartidos"></label>
+          <label class="field">Tipo de enlace
+            <select id="setting-network">
+              <option value="internet">Público por internet</option>
+              <option value="local">Solo red local</option>
+            </select>
+            <small id="network-info"></small>
+          </label>
+          <label class="field">Título de la página compartida
+            <input id="setting-title" type="text" maxlength="160" placeholder="Archivos compartidos">
+          </label>
+          <label class="field">Tema
+            <select id="setting-theme"><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+            <small>Se aplica a la app y a la página compartida.</small>
+          </label>
+        </section>
+        <section id="settings-internet" role="tabpanel" aria-labelledby="tab-internet" class="settings-page" hidden>
+          <div class="field">
+            <span id="provider-default-label">Proveedor predeterminado</span>
+            <small>El tráfico de los próximos enlaces públicos pasará por sus servidores.</small>
+            <div class="provider-options" id="setting-provider" role="radiogroup" aria-labelledby="provider-default-label"></div>
+          </div>
+          <label class="check-field"><input id="setting-provider-prompt" type="checkbox"><span>Sugerir otros proveedores<small>Mostrar alternativas si el enlace falla o tarda más de 30 segundos.</small></span></label>
         </section>
         <section id="settings-security" role="tabpanel" aria-labelledby="tab-security" class="settings-page" hidden>
-          <h3>Acceso a la página</h3>
-          <div class="field"><span>Contraseña de la página</span><p id="page-password-status" class="field-hint">Sin contraseña</p><input id="setting-password" type="password" autocomplete="new-password" placeholder="Escribe una contraseña para establecerla" aria-label="Nueva contraseña de la página"><div class="field-actions"><button type="button" class="btn btn-sm" id="clear-page-password">Quitar contraseña</button><span id="password-change-hint" class="field-hint"></span></div></div>
-          <label class="check-field"><input id="setting-approval" type="checkbox"><span>Solicitar mi aprobación para cada visitante<small>Las solicitudes aparecen en la ventana principal.</small></span></label>
+          <div class="field">
+            <label for="setting-password">Contraseña de la página</label>
+            <p id="page-password-status" class="field-hint">Sin contraseña</p>
+            <input id="setting-password" type="password" autocomplete="new-password" placeholder="Escribe una nueva contraseña">
+            <div class="field-actions">
+              <button type="button" class="btn btn-sm" id="clear-page-password">Quitar contraseña</button>
+              <span id="password-change-hint" class="field-hint"></span>
+            </div>
+          </div>
+          <label class="check-field"><input id="setting-approval" type="checkbox"><span>Aprobar a cada visitante<small>Antes de acceder a los archivos, cada visitante tendrá que esperar tu autorización.</small></span></label>
         </section>
         <section id="settings-receiving" role="tabpanel" aria-labelledby="tab-receiving" class="settings-page" hidden>
-          <h3>Recibir archivos</h3>
-          <label class="check-field"><input id="setting-uploads" type="checkbox"><span>Permitir subidas desde la página pública</span></label>
-          <label class="field">Carpeta de destino<div class="input-action"><input id="setting-upload-dir" type="text" placeholder="Selecciona una carpeta"><button type="button" class="btn" id="browse-upload-folder">Examinar…</button></div></label>
+          <label class="check-field"><input id="setting-uploads" type="checkbox"><span>Permitir que los visitantes envíen archivos<small>Los archivos recibidos se guardarán en tu equipo y se compartirán con quienes tengan acceso al enlace.</small></span></label>
+          <div class="field">
+            <label for="setting-upload-dir">Carpeta de destino</label>
+            <div class="input-action"><input id="setting-upload-dir" type="text" placeholder="Selecciona una carpeta"><button type="button" class="btn" id="browse-upload-folder">Examinar…</button></div>
+          </div>
           <label class="field">Tamaño máximo por envío (MB)<input id="setting-max-upload" type="number" min="1" max="102400" step="1" inputmode="numeric"></label>
         </section>
-        <section id="settings-history" role="tabpanel" aria-labelledby="tab-history" class="settings-page history-page" hidden>
-          <h3>Historial de visitantes</h3><label class="field history-search"><span class="sr-only">Buscar visitante</span><input type="search" id="history-search" placeholder="Buscar por nombre o IP"></label><p class="field-hint" id="history-count"></p><ul id="history-list" class="history-list"></ul><p id="history-empty" class="field-hint">Todavía no hay visitas.</p>
+        <section id="settings-history" role="tabpanel" aria-labelledby="tab-history" class="settings-page" hidden>
+          <label class="field">Historial de visitantes<input type="search" id="history-search" placeholder="Buscar por nombre o IP"></label>
+          <p class="field-hint" id="history-count"></p>
+          <ul id="history-list"></ul><p id="history-empty" class="field-hint">Todavía no hay visitas.</p>
         </section>
       </div>
     </div>
-    <footer class="dialog-foot"><p id="settings-error" class="form-error" role="alert" hidden></p><button type="button" class="btn" id="settings-cancel">Cancelar</button><button type="submit" class="btn btn-primary" id="settings-save">Guardar cambios</button></footer>
+    <footer class="dialog-foot">
+      <p id="settings-error" class="form-error" role="alert" hidden></p>
+      <button type="button" class="btn" id="settings-cancel">Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="settings-save">Guardar cambios</button>
+    </footer>
   </form>
 </dialog>
-<dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-title">
-  <form id="edit-form"><header class="dialog-head"><h2 id="edit-title"></h2></header><div class="edit-body"><p id="edit-description" class="field-hint"></p><label class="field" id="edit-field"><span id="edit-label"></span><input id="edit-input" type="text" autocomplete="off"></label><p id="edit-error" class="form-error" role="alert" hidden></p></div><footer class="dialog-foot"><button type="button" class="btn" id="edit-cancel">Cancelar</button><button type="submit" class="btn btn-primary" id="edit-submit">Guardar</button></footer></form>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <header class="dialog-head"><h2 id="edit-title"></h2></header>
+    <div class="edit-body">
+      <p id="edit-description" class="field-hint"></p>
+      <label class="field" id="edit-field"><span id="edit-label"></span><input id="edit-input" type="text" autocomplete="off"></label>
+      <p id="edit-error" class="form-error" role="alert" hidden></p>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn" id="edit-cancel">Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="edit-submit">Guardar</button>
+    </footer>
+  </form>
 </dialog>
 <script src="app.js"></script>
 </body>

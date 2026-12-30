@@ -1,5 +1,5 @@
 // Package publicweb serves the share page and the downloads that recipients
-// reach through the cloudflared tunnel.
+// reach through the selected tunnel or on their local network.
 //
 // Every route lives under /s/<token>. Administrative controls remain on a
 // separate loopback server. Recipients can read authorized files and, only

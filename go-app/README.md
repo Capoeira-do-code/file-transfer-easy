@@ -1,224 +1,198 @@
-# File Transfer Easy — versión Go
+# File Transfer Easy 1.3.0
 
-Envía archivos entre dispositivos que no están en la misma red.
+Comparte y recibe archivos desde Windows, macOS o Linux. Quien recibe el enlace
+solo necesita un navegador. Los archivos se leen desde tu equipo a medida que
+se descargan, así que debe permanecer encendido y conectado.
 
-App de escritorio para macOS, Linux y Windows. Arrastras un archivo o una carpeta a la
-ventana, la app genera un enlace público, y ves en vivo quién lo abre y qué se
-está descargando. Se queda en la bandeja del sistema, así que puedes cerrar la
-ventana y seguir compartiendo.
+Esta carpeta contiene la aplicación actual en Go. La versión original en Python
+se conserva en la raíz del repositorio.
 
-Reescritura en Go de la app original en Python/PySide6, que sigue en la raíz del
-repositorio. Un ejecutable con webview del sistema; Linux requiere GTK3 y WebKitGTK 4.1.
+## Compartir
 
-## Descargar la versión 1.1.0
+1. Elige **Internet** o **Red local** antes de añadir archivos. Revisa **Acceso** y
+   **Recibir archivos** en la pantalla de inicio.
+2. Arrastra archivos o carpetas a la ventana, o usa **Añadir archivos** y
+   **Añadir carpeta**. Al añadir el primer elemento se crea el enlace.
+3. Pulsa el icono de apertura junto a la dirección para verla en tu navegador. Usa
+   **Copiar enlace** o **Ampliar QR** para abrirla en otro dispositivo.
+4. En **Actividad** puedes consultar el progreso de las transferencias,
+   cancelarlas y ver quién ha abierto el enlace.
 
-Los instaladores de Windows, el portable, el DMG universal de macOS y los paquetes
-Linux AMD64/ARM64 están en la [release 1.1.0](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.1.0).
-Consulta las [notas de la versión](../RELEASE_NOTES.md) para las novedades, los
-enlaces directos, las sumas SHA-256 y las comprobaciones realizadas.
+Cerrar la ventana mantiene la sesión en la bandeja del sistema o la barra de
+menús. **Dejar de compartir** interrumpe las transferencias e invalida el
+enlace, pero conserva la lista para que puedas volver a compartirla. **Salir**
+cierra la aplicación. La lista se vacía al salir y los originales siguen en el
+disco.
 
-Antes de abrir la nueva versión, cierra la anterior con **«Salir»** desde la
-bandeja del sistema. macOS lleva firma ad hoc y no está notarizado por Apple.
+### Elegir el tipo de enlace
 
-## Ajustes y acceso en 1.1.0
+| Opción | Cuándo usarla | Cómo funciona |
+| --- | --- | --- |
+| **Público por internet** | Para dispositivos en redes distintas. Es la opción inicial. | La app abre un túnel a través del servicio seleccionado y verifica el recorrido por HTTPS antes de habilitar la copia del enlace público. |
+| **Solo red local** | Para dispositivos de la misma subred IPv4 privada. | La app escucha en la dirección local seleccionada y rechaza conexiones desde fuera de esa subred. Funciona sin internet ni túnel. |
 
-El botón de configuración está en la esquina superior derecha. El tema claro
-es el predeterminado; al cambiarlo se actualizan la app y las páginas públicas
-abiertas. Los ajustes se guardan entre sesiones.
+**Los enlaces locales usan HTTP sin cifrado.** Úsalos en redes de confianza.
+En modo público también puedes copiar la dirección de **Red local** si aparece,
+incluso si falla el túnel. Para cambiar el tipo de enlace, deja de compartir primero.
 
-- **Seguridad**: contraseña para toda la página y aprobación manual de cada
-  visitante. Las solicitudes aparecen en la app, también si la ventana estaba
-  oculta; el propietario puede aceptar o rechazar cada conexión.
-- **Archivos y carpetas**: clic derecho o botón de opciones para mostrar en el
-  explorador, quitar de la lista o establecer/cambiar/quitar una contraseña.
-  Las carpetas protegen sus archivos; el ZIP incluye los archivos desbloqueados.
-- **Recepción**: habilita las subidas, elige la carpeta de destino y limita el
-  tamaño por envío. Se puede crear un enlace sólo para recibir archivos. Las
-  subidas terminadas aparecen en la app y no sobrescriben archivos existentes.
-- **Visitantes**: quitar de la lista actual o bloquear su IP. El bloqueo revoca
-  permisos y cancela sus transferencias activas. El historial conserva visitas
-  entre sesiones y permite asignar nombres a las IP para reconocerlas después.
+### Elegir el proveedor de internet
 
-Las contraseñas se guardan como hashes PBKDF2 con sal; los permisos del navegador
-caducan y no se restauran al reiniciar. La configuración, los nombres y el
-historial se guardan en `access.json` dentro del directorio de configuración del
-usuario (`%APPDATA%\\FileTransferEasy` en Windows). No se incluyen en los paquetes
-ni en las instantáneas de fuentes.
+En **Configuración → Internet**, elige el servicio predeterminado y pulsa
+**Guardar cambios**. La selección se aplicará al próximo enlace. Los tres
+servicios tienen una modalidad gratuita sin registro. El proveedor elegido
+gestiona el tráfico HTTPS y puede ver el contenido de la transferencia.
+Para archivos sensibles, cifra los archivos antes de compartirlos.
 
----
+| Servicio | Qué conviene saber |
+| --- | --- |
+| [Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Opción inicial. La app descarga `cloudflared` si hace falta. Puede tardar varios minutos en publicar la dirección. |
+| [Pinggy](https://pinggy.io/help/) | Hasta 60 minutos por enlace. El navegador muestra un [aviso inicial](https://pinggy.io/docs/http_tunnels/screening/) que puede incluir la IP pública del remitente. Si confías en el enlace, pulsa **Enter site** para continuar. |
+| [localhost.run](https://localhost.run/docs/free-tier) | La dirección puede cambiar. El ancho de banda se comparte con otros usuarios y las descargas pueden ser lentas. |
 
-## Cómo funciona
+Pinggy y localhost.run usan el cliente SSH integrado. La app verifica la
+identidad del servidor y no necesita tus claves SSH. Algunas redes bloquean
+las conexiones SSH, incluso en los puertos 443 (Pinggy) o 22 (localhost.run).
 
-- **Ventana**: [Wails v3](https://wails.io) muestra una webview nativa
-  (WKWebView en macOS, WebKitGTK en Linux, WebView2 en Windows).
-- **Interfaz**: HTML, CSS y JavaScript planos. Sin npm, sin frameworks, sin CDN.
-- **Enlace público**: un túnel rápido de Cloudflare mediante `cloudflared`, que
-  la app descarga sola la primera vez que compartes algo.
-- **Sin nube**: los archivos nunca se suben a ningún sitio. El túnel apunta a un
-  servidor local que lee directamente del disco.
+### Si aparece «Esperando a Cloudflare»
 
-Hay **dos servidores HTTP** y la separación es deliberada:
+El túnel puede estar conectado mientras Cloudflare todavía publica la dirección
+en DNS. La app espera hasta 15 minutos. Si ningún servidor DNS responde en
+los primeros 30 segundos, muestra un error. Puedes ocultar la ventana y seguir
+añadiendo archivos. Si estás en la misma red, usa **Copiar enlace local** o
+amplía el **QR local**.
 
-| | Escucha en | Quién entra | Qué expone |
-|---|---|---|---|
-| Interfaz | `127.0.0.1`, puerto aleatorio | solo la ventana, con un token por ejecución | todo el control de la app |
-| Público | todas las interfaces, puerto aleatorio | visitantes autorizados por el túnel o la red local | descargas y, si se habilitan, subidas bajo `/s/<token>` |
+- Si el servicio falla o pasan 30 segundos, la app muestra un aviso una vez
+  por intento. Puedes **Seguir esperando** o elegir otro servicio y confirmar
+  con **Probar**. Si se publica el enlace, el aviso se cierra.
+- **Cambiar proveedor** está disponible durante la espera y después de un
+  fallo. Afecta solo a esa sesión. Se cierra el túnel anterior y se crea un
+  enlace público nuevo. El enlace local y su QR se conservan.
+- Marca **No volver a mostrar** para ocultar los avisos. Puedes volver a
+  activar **Sugerir otros proveedores** en **Configuración → Internet**.
+  El botón manual sigue disponible aunque ocultes el aviso.
+- **Reintentar** crea otra sesión con el proveedor predeterminado y también
+  renueva el enlace local. **Cancelar** cierra toda la sesión.
 
-Aunque el enlace del túnel se filtrara, no da acceso a ningún control: esas
-rutas solo existen en el servidor de la interfaz, que está atado a loopback y
-protegido por un token distinto.
+[Ver el aviso](../docs/cambiar-proveedor.png) · [Ver los ajustes](../docs/proveedores.png)
 
-## Detalle que importa: la espera del DNS
+### Acceso y descargas
 
-`cloudflared` imprime la URL **antes** de que Cloudflare publique el registro
-DNS — unos 14 segundos antes, medido. Y `trycloudflare.com` no tiene registro
-comodín y su SOA marca un TTL negativo de **1800 segundos**.
+- De forma predeterminada, cualquiera con el enlace puede acceder. En
+  **Configuración → Seguridad** puedes exigir contraseña, aprobar a cada
+  visitante o combinar ambas opciones. Las solicitudes aparecen en la ventana.
+- Con el menú **…** o el botón derecho puedes proteger un archivo o carpeta,
+  mostrarlo en el gestor de archivos o quitarlo de la lista. La contraseña
+  propia de un archivo tiene prioridad sobre la de su carpeta.
+- La página compartida muestra las subcarpetas y permite buscar por nombre o
+  ruta a partir de ocho archivos. El ZIP incluye todos los archivos disponibles
+  para ese visitante, aunque la búsqueda oculte algunos.
+- En **Historial** puedes buscar por nombre o IP, asignar nombres y bloquear
+  direcciones. El bloqueo revoca los permisos de esa IP y cancela sus
+  transferencias. Quitar a alguien de la lista de visitantes no bloquea su IP.
 
-Es decir: quien consulte el nombre demasiado pronto se guarda un `NXDOMAIN` en
-caché durante media hora y ve el enlace roto todo ese rato.
+### Recibir archivos
 
-Por eso la app **no entrega el enlace hasta que el nombre resuelve de verdad**
-([`internal/tunnel/dns.go`](internal/tunnel/dns.go)). Mientras espera, la
-ventana muestra "Creando el enlace…" y el botón de copiar está desactivado. La
-comprobación consulta resolutores públicos directamente, para que nuestro propio
-sondeo no sea lo que envenene la caché del sistema del usuario.
+En **Configuración → Recepción**, permite que los visitantes envíen archivos,
+elige la carpeta de destino y fija el tamaño máximo del envío completo.
+Para empezar con una lista vacía, guarda los cambios y pulsa
+**Crear enlace para recibir**.
 
----
+**Los archivos recibidos se añaden a la lista compartida.** Los demás visitantes
+con acceso al enlace podrán descargarlos. Mientras la recepción esté activa,
+vaciar la lista mantiene el enlace abierto.
 
-## Compilar
+En el navegador puedes elegir o arrastrar hasta 64 archivos por envío, revisar
+el tamaño total, quitar elementos y pulsar **Enviar**. Si ya existe un archivo
+con el mismo nombre, se guarda la nueva copia con un sufijo numérico.
 
-La versión predeterminada está en [VERSION](VERSION). Los comandos, toolchains,
-nombres de artefactos y el snapshot de fuentes están en [BUILDING.md](BUILDING.md).
+## Atajos y bandeja
 
-Necesitas la versión de Go indicada en `go.mod` (actualmente Go 1.27). En macOS, las Command Line Tools de Xcode.
+| Acción | Windows y Linux | macOS |
+| --- | --- | --- |
+| Añadir archivos | Ctrl + O | ⌘O |
+| Añadir carpeta | Ctrl + Mayús + O | ⇧⌘O |
+| Configuración | Ctrl + , | ⌘, |
 
-```bash
-cd go-app
+En **macOS**, arrastra archivos o carpetas al Dock o al icono de las dos flechas
+en la barra de menús. El signo **+** indica que puedes soltarlos. Un punto hueco
+indica que se está preparando el enlace. El punto sólido indica una sesión
+disponible. Abre el menú para comprobar si es pública o local, copiar el enlace
+o detener la sesión.
 
-# macOS: paquete .app universal + .dmg en dist/
-./scripts/build-macos.sh
+En **Windows** usa **Enviar a → File Transfer Easy** si instalaste la aplicación.
+También puedes soltar archivos sobre el ejecutable o su acceso directo.
+En **Linux**, usa **Abrir con** o un lanzador compatible con arrastre. Si el
+escritorio no muestra la bandeja, vuelve a abrir la app desde el lanzador.
 
-# Solo tu arquitectura: la mitad de tiempo, ideal mientras desarrollas
-ARCH=arm64 ./scripts/build-macos.sh
+## Datos guardados
 
-# Linux: .deb y .tar.gz para la arquitectura de la máquina
-./scripts/build-linux.sh
+El tema claro u oscuro se aplica a la ventana y a la página compartida.
+Los ajustes, el historial y los hashes de contraseñas con sal (PBKDF2)
+se guardan en `access.json`. Los permisos del navegador se revocan al detener
+la sesión. La carpeta de datos depende del sistema.
 
-# Linux AMD64 + ARM64 desde macOS (Zig y SDK de Debian)
-python3 scripts/build-linux-cross.py
+| Sistema | Carpeta |
+| --- | --- |
+| Windows | `%APPDATA%\FileTransferEasy` |
+| macOS | `~/Library/Application Support/FileTransferEasy` |
+| Linux | `$XDG_CONFIG_HOME/FileTransferEasy` o `~/.config/FileTransferEasy` |
 
-# Windows: .exe, también desde macOS o Linux
-./scripts/build-windows.sh
-```
+## Compilación y desarrollo
 
-El `.dmg` queda en `go-app/dist/FileTransferEasy-<versión>.dmg`. Para fijar la
-versión, `VERSION=1.2.0 ./scripts/build-macos.sh`.
+[BUILDING.md](BUILDING.md) detalla cómo generar y verificar el instalador y el
+portable de Windows x64, el DMG universal de macOS y los paquetes DEB y TAR.GZ
+de Linux AMD64 y ARM64. Los resultados se guardan en `dist/`. Antes de actualizar,
+pulsa **Salir** en la bandeja. El DMG local lleva firma ad hoc, sin notarización
+de Apple.
 
-El `.exe` no necesita cgo ni una máquina Windows: Wails v3 habla con WebView2
-mediante bindings en Go puro. El instalador NSIS sí hay que construirlo en
-Windows, con `scripts\build-windows.ps1`.
+La ventana usa Wails v3 con WebView2 en Windows, WKWebView en macOS y WebKitGTK
+4.1 con GTK3 en Linux. Tanto [la ventana](frontend/) como [la página compartida](public/)
+usan HTML, CSS y JavaScript incluidos en el ejecutable. El [servidor de control](internal/uiserver/)
+escucha en `127.0.0.1` con un token propio y envía el estado por SSE. El
+[servidor de archivos](internal/publicweb/) atiende a los visitantes bajo
+`/s/<token>/` en otro puerto.
 
-Para publicar una release con los artefactos de las tres plataformas, empuja un tag y deja que actúe
-[el workflow](../.github/workflows/build.yml):
-
-```bash
-git tag vX.Y.Z && git push origin vX.Y.Z
-```
-
-### Desarrollo
-
-```bash
-go run .                       # arranca la app
-go test ./internal/...         # pruebas
-go test -race ./internal/...   # con detector de carreras
-swift scripts/test-ui.swift    # arranque, estados y controles de la UI (macOS)
-node scripts/test-windows-ui.mjs # WebView2, recuperación y bandeja (Windows, Node 22+)
-node scripts/test-sharing-features.mjs # contraseñas, solicitudes, recepción y temas con dos WebView2 reales
-./scripts/test-native-macos.sh # receptor AppKit de archivos y menú (macOS)
-go run ./cmd/genicons          # regenera todos los iconos
-```
-
-La interfaz se sirve por HTTP normal, así que también puedes abrirla en un
-navegador: arranca la app, mira el puerto que abre en `127.0.0.1` y pega la URL.
-El token va inyectado en la propia página.
-
----
-
-## Añadir archivos con la ventana oculta
-
-- **macOS**: suelta archivos o carpetas sobre el **icono del Dock** o el de la
-  **barra de menús**. Se añaden a la sesión y se abre la ventana. La barra usa
-  un receptor nativo AppKit; el Dock usa `CFBundleDocumentTypes`.
-- **Windows**: suelta archivos sobre el `.exe` o sobre un acceso directo. Se
-  lanza una segunda instancia cuyos argumentos se reenvían a la que ya corre.
-- **Linux**: usa «Abrir con File Transfer Easy» desde el gestor de archivos.
-  Los argumentos se añaden tanto al iniciar como en una sesión existente.
-- **Desde la bandeja**: el menú tiene "Añadir archivos…" y "Añadir carpeta…".
-
-El arrastre sobre el icono superior se implementa en macOS. La bandeja de Linux
-depende del escritorio; si no aparece, abre la app de nuevo desde el lanzador.
-
-## Estructura
-
-```
-main.go                 ventana, bandeja, drag & drop nativo
-desktop.go              implementación de las capacidades nativas sobre Wails
-frontend/               UI de la ventana (HTML/CSS/JS planos)
-public/                 página que ve quien recibe el enlace
-cmd/genicons/           genera todos los iconos desde una definición vectorial
-internal/
-  app/                  orquestador: estado, ciclo de compartición, bus SSE
-  core/                 archivos y carpetas compartidos
-  activity/             visitantes, transferencias, registro
-  tunnel/               cloudflared: localizar, instalar, ejecutar, esperar DNS
-  publicweb/            servidor público
-  uiserver/             servidor local de la interfaz
-  format/               tamaños, velocidades y fechas en español
-scripts/                empaquetado por plataforma
-```
-
-## Pruebas
+Usa la versión de Go indicada en [go.mod](go.mod) y ejecuta estos comandos
+desde `go-app/`.
 
 ```bash
-go test ./internal/...
+go run ./cmd/genicons
+go test -race ./internal/...
+
+# Windows y macOS
+go run .
+go test ./...
+
+# Linux con GTK3
+go run -tags gtk3 .
+go test -tags gtk3 ./...
 ```
 
-Hay además una prueba de extremo a extremo que abre un túnel real de Cloudflare,
-descarga el archivo de vuelta por internet y comprueba que coincide byte a byte.
-Necesita red, así que está desactivada por defecto:
+La prueba de arrastre usa una sesión gráfica y una red de prueba local.
+Las pruebas en JavaScript requieren Node.js 22 o superior. La prueba de
+transferencias usa WebView2 en Windows y Chrome en macOS y Linux. Puedes
+indicar la ruta del ejecutable de Chrome con `CHROME_BIN`.
 
 ```bash
-FTE_E2E=1 go test ./internal/app/ -run EndToEnd -v -timeout 5m
+python3 scripts/test-desktop-drop.py
+
+# macOS
+swift scripts/test-ui.swift
+bash scripts/test-native-macos.sh
+
+# Windows
+node scripts/test-windows-ui.mjs
+
+# Transferencias en dos ventanas con datos temporales
+node scripts/test-sharing-features.mjs
 ```
 
-## Notas de distribución
+Cada prueba opcional abre un túnel público real con archivos de prueba.
+Están desactivadas por defecto. Ejecuta la correspondiente al servicio que
+quieras comprobar.
 
-- El `.app` va firmado de forma **ad-hoc**, no con un Developer ID de Apple. Gatekeeper puede bloquearlo en otros equipos. Para distribución pública hace
-  falta Developer ID y notarización. Consulta [la guía de macOS](MACOS_RELEASE.md).
-- En Windows hace falta el runtime de **WebView2**, ya presente en Windows 11 y
-  en Windows 10 actualizado.
-- `cloudflared` no se empaqueta: la app lo descarga de la release oficial de
-  Cloudflare la primera vez, y lo guarda en el directorio de configuración del
-  usuario.
-
-## Entrega macOS y Linux 1.0.1
-
-El build genera `dist/File Transfer Easy.app`, `dist/FileTransferEasy-1.0.1.dmg`
-y `dist/FileTransferEasy-1.0.1.dmg.sha256`. Compatible desde macOS 13, universal
-Apple Silicon + Intel. El script comprueba ambas arquitecturas, el plist, la
-firma ad hoc y la integridad del DMG antes de entregar los artefactos.
-
-La interfaz usa tipografía del sistema, tema claro/oscuro automático y assets
-locales. Añadir contenido crea el enlace automáticamente. Puedes cancelar la
-preparación, reintentar y seguir usando el enlace LAN si falla la conexión
-pública. El enlace público solo se puede copiar cuando su DNS está verificado y
-el túnel sigue activo. Los atajos son ⌘O (archivos) y ⇧⌘O (carpetas) en macOS.
-
-Los archivos y la actividad pertenecen a la sesión actual: no se restauran al
-salir. Quitar un archivo de la lista no lo borra del disco. Mantén el equipo
-encendido y la app abierta mientras compartes; cerrar la ventana la deja en la
-barra de menús, y «Salir» detiene la sesión.
-
-Linux incluye paquetes `.deb` y `.tar.gz` para AMD64 y ARM64. Instalación,
-dependencias y compilación: [LINUX_RELEASE.md](LINUX_RELEASE.md). Los controles
-realizados y pendientes están en [VALIDATION.md](VALIDATION.md).
+```bash
+FTE_E2E=cloudflare go test ./internal/app -run EndToEnd -count=1 -v -timeout 20m
+FTE_E2E=pinggy go test ./internal/app -run EndToEnd -count=1 -v -timeout 5m
+FTE_E2E=localhost.run go test ./internal/app -run EndToEnd -count=1 -v -timeout 5m
+```

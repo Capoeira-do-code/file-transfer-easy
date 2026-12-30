@@ -1,5 +1,120 @@
 # Validación
 
+## Versión 1.3.0 · 30 de diciembre de 2026
+
+### Proveedores en macOS Apple Silicon
+
+Cada prueba abrió un único túnel con datos sintéticos, sin publicar la red
+local. Se midió el tiempo hasta verificar por HTTPS que la dirección respondía
+desde la sesión correcta. Son observaciones de una ejecución por proveedor.
+La última columna incluye toda la prueba, desde el inicio hasta el cierre.
+
+| Servicio | Enlace verificado | Prueba completa |
+| --- | ---: | ---: |
+| Cloudflare | 3 min 48 s | 3 min 50 s |
+| Pinggy | 2 s | 6 s |
+| localhost.run | 5 s | 1 min 25 s |
+
+Pasaron las tres pruebas de manifiesto, descarga de archivo, ZIP, cookie HTTPS,
+contraseña de página y de archivo, aprobación, cambio de tema y subida de
+3100 bytes. Se comprobaron los datos recibidos y se cerraron los túneles.
+Los [comandos de prueba](README.md#compilación-y-desarrollo) requieren
+habilitar cada servicio de forma explícita.
+
+En una segunda prueba, Chrome abrió los dos servicios nuevos en una ventana
+de 390 × 844. Pinggy mostró el aviso inicial con el campo «Website IP» y se
+confirmó **Enter site** antes de continuar. En localhost.run la primera
+carga superó el límite de 45 segundos. Tras comprimir los recursos web,
+se comprobó la lista y la descarga exacta en ambos servicios. En esa ronda
+la descarga terminó a los 8,4 s con Pinggy y a los 30,3 s con localhost.run,
+contando desde el arranque de la prueba.
+
+### Comprobaciones locales
+
+- Pasaron `go vet`, las pruebas con `-race` y la comprobación de módulos.
+  Los servidores SSH simulados cubren cambios de dominio o de identidad,
+  desconexión, cancelación y tiempo de espera al conectar.
+- La prueba nativa de macOS comprueba el arrastre, la ventana, las sugerencias,
+  la preferencia guardada y el cambio manual de Cloudflare a Pinggy con
+  proveedores simulados. Verifica que cambie el token público y que se
+  conserven el enlace y los píxeles del QR local.
+- Una petición HTTP de subida en curso se detuvo a mitad del envío para
+  cambiar el proveedor simulado. En ocho ejecuciones, la misma conexión
+  local terminó el envío y el archivo coincidió byte a byte.
+- Pasaron los 25 escenarios de JavaScriptCore y el recorrido de dos ventanas
+  en Chrome con datos temporales, incluida la selección de los tres servicios
+  y la desactivación y reactivación de sugerencias. Se revisó la interfaz
+  de escritorio en ambos temas, desde 820 × 560 hasta 1040 × 720.
+- Las capturas de la documentación usan nombres, archivos y direcciones
+  de ejemplo.
+
+### Paquetes 1.3.0
+
+Se verificaron los siete paquetes y el ZIP conjunto con SHA-256. Se montó
+el DMG universal y se comprobaron las dos arquitecturas y la firma ad hoc.
+La copia extraída arrancó con un perfil temporal de macOS. Se verificaron
+la interfaz incluida, el proveedor inicial y el guardado de las preferencias
+de servicio y avisos.
+
+Se comprobó el contenido del instalador NSIS y del ejecutable de Windows x64.
+En Linux se inspeccionaron los ELF, bibliotecas y permisos de las dos
+arquitecturas. Los instaladores de los TAR.GZ funcionaron en directorios
+temporales con espacios. Quedan pendientes las pruebas de ejecución nativa
+en Windows, Linux y Mac Intel.
+
+## Versión 1.2.1 · 30 de diciembre de 2026
+
+**Prueba de internet en macOS Apple Silicon.** Se reprodujo el bloqueo con
+`cloudflared` 2026.8.2. El proceso recibió una dirección y registró la
+conexión en unos cinco segundos. Una consulta directa a los servidores
+autoritativos aún devolvía `NXDOMAIN` después de tres minutos, cuando el plazo
+anterior ya habría vencido. Cloudflare reconoce estas demoras en la
+[incidencia sobre Quick Tunnels](https://github.com/cloudflare/cloudflared/issues/1835).
+
+Con la nueva espera, `TestEndToEndOverCloudflare` terminó correctamente en
+430 segundos. Se comprobó el manifiesto público, la descarga, el ZIP, la
+cookie segura, las contraseñas de página y archivo, la aprobación del
+visitante y la subida de 3300 bytes sintéticos. Se cerró el túnel al finalizar.
+Los tiempos de publicación dependen de Cloudflare.
+
+**Pruebas locales.** Pasaron `go vet`, las pruebas de Go con `-race`, las 22
+comprobaciones de JavaScriptCore y el recorrido de dos ventanas en Chrome.
+La prueba de cierre tras un fallo de arranque sin red local pasó 100 veces.
+
+- La prueba nativa de AppKit usa un arrastre simulado con archivos reales
+  sobre un NSStatusItem. Comprueba el borde superior, rutas duplicadas,
+  carpetas, Unicode, cancelación, restauración de la ventana y sesión local.
+- La prueba de WKWebView simula una publicación pendiente y luego exitosa
+  en loopback. Comprueba la espera, la copia pública deshabilitada, ambos QR,
+  la continuidad del enlace local y la detención.
+- El verificador de paquetes comprueba la firma ad hoc de la app del DMG, la inclusión
+  del portable x64 en el instalador NSIS y los ELF de los dos paquetes Linux
+  para cada arquitectura. Las pruebas nativas en Windows, Linux y Mac Intel
+  quedan pendientes. El acceso directo de «Enviar a» requiere probarse en
+  el Explorador de Windows.
+
+## Versión 1.2.0 · 30 de diciembre de 2026
+
+Pruebas locales en macOS con Apple Silicon. Los datos de visitantes, rutas y
+enlaces de las capturas son ejemplos.
+
+| Prueba | Resultado |
+| --- | --- |
+| `go vet ./...` y `go test -race ./...` | Superadas. Incluyen reintentos, cancelación, fallos de túnel con y sin red local, comprobación de subred, permisos, ZIP, subida y recepción. |
+| `swift scripts/test-ui.swift` | Pasaron 19 comprobaciones de interfaz, incluidos los contrastes claro y oscuro. |
+| `bash scripts/test-native-macos.sh` | Pasaron las pruebas del menú y de la entrega de rutas de archivos y carpetas en la bandeja. |
+| `python3 scripts/test-desktop-drop.py` | Una entrega simulada de rutas del sistema atravesó el puente de Wails en WKWebView. Se verificaron lista, eventos, enlace local, ilustración, QR ampliado y detención. |
+| `node scripts/test-sharing-features.mjs` | Superada con dos ventanas de Chrome y servidor local. Incluye autorización, contraseña heredada, tema, descarga y subida con comparación de bytes, historial y bloqueo. |
+| DMG | Montado en modo lectura. Se comprobaron las dos arquitecturas, la firma ad hoc y el contenido. La aplicación copiada desde el DMG arrancó con un perfil temporal y se comprobó su estado mediante la API autenticada. |
+| Windows x64 | El verificador revisó el formato PE, la versión, el icono, el manifiesto, los permisos, DPI, NSIS y la coincidencia entre el portable y el ejecutable del instalador. |
+| Linux AMD64 y ARM64 | Se verificaron los archivos DEB y TAR.GZ, los ELF, el intérprete, la versión de glibc, las bibliotecas, los permisos, el lanzador y el instalador por usuario. |
+
+El [flujo de compilación](BUILDING.md) genera siete paquetes con SHA-256.
+La compilación cruzada deja pendientes las pruebas de ejecución en máquinas
+Windows y Linux. También quedan pendientes el arranque en Mac Intel y una
+sesión real de Cloudflare para esta versión. Los resultados de versiones
+anteriores se conservan a continuación como referencia histórica.
+
 ## Ajustes y transferencias 1.1.0 — 14 de noviembre de 2026
 
 - `go test ./...` y `go vet ./...`: ajustes persistentes, protección de página

@@ -10,8 +10,10 @@ var navigator = {userAgent:'Macintosh'};
 var requests = [], timers = [], stateRequests = [];
 function setTimeout(f) { timers.push(f); return timers.length; }
 function clearTimeout() {}
-function setInterval() { return 1; }
-function clearInterval() {}
+var intervals = [];
+function setInterval(f) { intervals.push(f); return intervals.length; }
+function clearInterval(i) { delete intervals[i-1]; }
+function tick() { intervals.forEach(function (f) { f(); }); }
 var URL = {createObjectURL:function(){return 'blob:fixture';},revokeObjectURL:function(){}};
 function Node(tag) {
  this.tagName=tag.toUpperCase(); this.children=[]; this.attrs={}; this.dataset={};
@@ -38,7 +40,7 @@ Node.prototype.emit=function(k,e){var self=this;(this.handlers[k]||[]).forEach(f
 Node.prototype.focus=function(){document.activeElement=this;};Node.prototype.click=function(){this.emit("click",{target:this,preventDefault:function(){}});};
 Node.prototype.contains=function(n){return n===this||!!(n&&n.parentNode&&this.contains(n.parentNode));};
 Node.prototype.getBoundingClientRect=function(){return {right:300,bottom:100};};
-Node.prototype.showModal=function(){this.open=true;};Node.prototype.close=function(){this.open=false;};
+Node.prototype.showModal=function(){this.open=true;};Node.prototype.close=function(){this.open=false;this.emit('close');};
 Node.prototype.matches=function(s){if(s[0]==='#')return this.attrs.id===s.slice(1);if(s[0]==='.')return this.className.split(/\\s+/).indexOf(s.slice(1))>=0;var m=s.match(/^(\\w+)?\\[([^\\]]+)\\]$/);if(m)return (!m[1]||this.tagName===m[1].toUpperCase())&&this.hasAttribute(m[2]);return this.tagName===s.toUpperCase();};
 Node.prototype.querySelectorAll=function(s){var out=[];this.children.forEach(function(n){if(n.matches(s))out.push(n);out=out.concat(n.querySelectorAll(s));});return out;};
 Node.prototype.querySelector=function(s){return this.querySelectorAll(s)[0]||null;};
@@ -61,7 +63,12 @@ document.documentElement=document.querySelector('html');
 window.addEventListener=function(){};window.innerWidth=1040;window.innerHeight=720;
 window.location={pathname:'/s/fixture/'};
 window.__FTE_TOKEN__='fixture';window.__FTE_BASE__='/s/fixture';
-function EventSource(){this.readyState=1;}EventSource.prototype.addEventListener=function(){};EventSource.prototype.close=function(){};
+var events;
+function EventSource(){this.readyState=1;events=this;this.handlers={};}
+EventSource.prototype.addEventListener=Node.prototype.addEventListener;EventSource.prototype.close=function(){};
+function publish(share,settings) {
+ events.handlers.state[0]({data:JSON.stringify(Object.assign({},__state,{share:share,settings:Object.assign({},__state.settings,settings)}))});
+}
 function fetch(path,opts){requests.push({path:path,opts:opts});if(typeof __deferState!=='undefined'&&__deferState&&path==='/api/state')return new Promise(function(resolve,reject){stateRequests.push({resolve:resolve,reject:reject});});return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(path.indexOf('/manifest')>=0?__manifest:path.indexOf('/api/access')>=0?__access:path==='/api/state'?__state:{ok:true});},blob:function(){return Promise.resolve({});}});}
 function assert(ok,message){if(!ok)throw Error(message);}
 function byId(id){return document.querySelector('#'+id);}
@@ -74,7 +81,7 @@ func run(_ directory: String, _ status: String, _ checks: String) throws {
  guard let ctx = JSContext() else { fatalError("JavaScriptCore unavailable") }
  ctx.exceptionHandler = { _, value in failure = value?.toString() }
  ctx.setObject(try String(contentsOf: root.appendingPathComponent("\(directory)/index.html"), encoding:.utf8), forKeyedSubscript:"__html" as NSString)
- let state: [String: Any] = ["items":(status == "empty" || status == "receiving" || status == "error-empty") ? [] : [item],"totals":["items":1,"files":1,"bytesText":"36 B"],"share":["status":status == "empty" ? "idle" : status == "receiving" ? "live" : status == "error-empty" ? "error" : status,"url":(status == "live" || status == "receiving") ? "https://fixture.trycloudflare.com/s/token" : "","lanUrl":status == "error" ? "http://192.0.2.1/s/token" : "","error":(status == "error" || status == "error-empty") ? "fixture failure" : ""],"visitors":[],"transfers":[],"stats":[:],"log":[],"settings":["theme":"light","uploadsEnabled":status == "receiving","maxUploadMB":100,"uploadDir":"/tmp/fixture-uploads","pageTitle":"Archivos compartidos","pagePasswordSet":false],"history":[["id":"history-one","ip":"192.0.2.24","name":"Ana","label":"Chrome · Windows","visits":2,"downloads":1,"bytesText":"36 B","blocked":false]],"requests":status == "request" ? [["id":"request-one","ip":"192.0.2.24","name":"Ana","status":"pending"]] : []]
+ let state: [String: Any] = ["items":(status == "empty" || status == "receiving" || status == "error-empty") ? [] : [item],"totals":["items":1,"files":1,"bytesText":"36 B"],"share":["status":status == "empty" ? "idle" : status == "receiving" ? "live" : status == "error-empty" ? "error" : status,"url":(status == "live" || status == "receiving") ? "https://fixture.trycloudflare.com/s/token" : "","lanUrl":(status == "error" || status == "checking" || status == "live") ? "http://192.0.2.1/s/token" : "","error":(status == "error" || status == "error-empty") ? "fixture failure" : ""],"visitors":[],"transfers":[],"stats":[:],"log":[],"settings":["theme":"light","uploadsEnabled":status == "receiving","maxUploadMB":100,"uploadDir":"/tmp/fixture-uploads","pageTitle":"Archivos compartidos","pagePasswordSet":false],"history":[["id":"history-one","ip":"192.0.2.24","name":"Ana","label":"Chrome · Windows","visits":2,"downloads":1,"bytesText":"36 B","blocked":false]],"requests":status == "request" ? [["id":"request-one","ip":"192.0.2.24","name":"Ana","status":"pending"]] : []]
  ctx.setObject(state, forKeyedSubscript:"__state" as NSString)
  var scenarioManifest = manifest
  if status == "file-owner" { scenarioManifest["files"] = [["id":"one","name":"privado.txt","folder":"Documentos","protectionName":"privado.txt","protectionKind":"file","size":36,"sizeText":"36 B","ext":"txt","locked":true,"protected":true]] }
@@ -96,6 +103,42 @@ assert(byId('btn-copy').disabled,'copy enabled before readiness');
 var prevented=false; document.emit('keydown',{key:'o',metaKey:true,preventDefault:function(){prevented=true;}});
 assert(prevented&&requests.some(function(r){return r.path==='/api/items/add-files';}),'file shortcut not wired');
 """)
+try run("frontend","empty","""
+byId('quick-security').click();
+assert(!byId('settings-security').hidden,'access shortcut opens wrong tab');
+byId('setting-password').value='unfinished';
+byId('setting-password').emit('input');
+byId('setting-password').value='';
+byId('setting-password').emit('input');
+byId('setting-network').value='local';
+byId('settings-form').emit('submit',{preventDefault:function(){}});
+var patch=JSON.parse(requests.filter(function(r){return r.path==='/api/settings';}).pop().opts.body);
+assert(patch.localOnly===true,'local sharing preference not saved');
+assert(!Object.prototype.hasOwnProperty.call(patch,'pagePassword'),'erased draft removed password');
+""")
+try run("frontend","empty","""
+assert(byId('quick-internet').getAttribute('aria-pressed')==='true','wrong default for direct mode switch');
+byId('quick-local').click();
+var change=requests.find(function(r){return r.path==='/api/settings';});
+assert(change && JSON.parse(change.opts.body).localOnly===true,'one-click local mode not saved');
+""")
+try run("frontend","checking","""
+assert(!byId('link-progress').hidden&&!byId('time-elapsed').hidden,'publication progress not shown');
+assert(byId('phase-publish').getAttribute('aria-current')==='step','wrong active stage');
+assert(byId('btn-copy').disabled && !byId('lan-line').hidden,'pending link permissions');
+assert(requests.some(function(r){return r.path==='/api/qr.png?network=local';}),'pending QR should use LAN');
+byId('btn-copy-local').click();
+assert(requests.some(function(r){return r.path==='/api/share/copy-local';}),'missing LAN copy');
+byId('btn-share-toggle').click();
+assert(requests.some(function(r){return r.path==='/api/share/stop';}),'cannot stop DNS wait');
+""")
+try run("frontend","live","""
+assert(!byId('btn-network-qr').hidden,'LAN QR choice missing');
+byId('btn-network-qr').click();
+assert(requests.some(function(r){return r.path==='/api/qr.png?network=local';}),'cannot switch QR to LAN');
+byId('btn-network-qr').click();
+assert(requests.filter(function(r){return r.path==='/api/qr.png';}).length===2,'public QR not restored');
+""")
 try run("frontend","starting","""
 assert(!byId('view-active').hidden,'active state not rendered');
 assert(byId('btn-copy').disabled,'unverified link can be copied');
@@ -105,7 +148,7 @@ assert(requests.some(function(r){return r.path==='/api/share/stop';}),'cancel no
 """)
 try run("frontend","live","""
 assert(!byId('btn-copy').disabled,'ready link cannot be copied');
-assert(byId('url-hint').hidden,'placeholder still visible on ready link');
+assert(byId('link-progress').hidden,'progress still visible on ready link');
 assert(!byId('btn-open').disabled&&!byId('btn-preview').disabled,'open controls disabled while live');
 assert(byId('items-list').children.length===1,'shared file not rendered');
 byId('btn-open').emit('click');byId('btn-preview').emit('click');byId('btn-copy').emit('click');
@@ -116,6 +159,8 @@ try run("frontend","error","""
 assert(!byId('share-error').hidden,'error is invisible');
 assert(!byId('link-foot').hidden&&!byId('lan-line').hidden,'LAN fallback invisible');
 assert(byId('btn-copy').disabled,'unverified public copy enabled');
+byId('btn-copy-local').emit('click');
+assert(requests.some(function(r){return r.path==='/api/share/copy-local';}),'copy local fallback not wired');
 byId('btn-retry').emit('click');assert(requests.some(function(r){return r.path==='/api/share/start';}),'retry not wired');
 """)
 try run("public","live","""
@@ -170,6 +215,60 @@ var req=requests.filter(function(r){return r.path.indexOf('/api/unlock')>=0;}).p
 try run("frontend","error-empty","""
 assert(!byId('view-active').hidden,'startup error hidden when no files');
 assert(!byId('share-error').hidden&&byId('share-error-text').textContent==='fixture failure','specific startup error missing');
+assert(byId('btn-provider').hidden&&!byId('provider-dialog').open,'provider offer for a configuration error');
+""")
+try run("frontend","provider-timeout","""
+var now=Date.now();Date.now=function(){return now;};
+var share={status:'checking',attempt:'first',provider:'cloudflare',lanUrl:'http://192.0.2.1/s/token'};
+publish(share);
+var dialog=byId('provider-dialog');
+assert(!dialog.open&&!byId('btn-provider').hidden,'manual switch must be available immediately');
+now+=29999;tick();assert(!dialog.open,'premature switch offer');
+now+=1;tick();assert(dialog.open,'missing switch offer after 30 seconds');
+assert(byId('provider-options').children.length===2,'current provider offered as an alternative');
+assert(byId('provider-impact').textContent.includes('enlace local'),'LAN continuity missing');
+byId('provider-cancel').click();tick();publish(share);
+assert(!dialog.open,'duplicate offer for one attempt');
+assert(!requests.some(function(r){return r.path==='/api/share/switch';}),'provider changed without consent');
+byId('btn-provider').click();assert(dialog.open,'cannot reopen chooser manually');
+publish({status:'live',attempt:'first',provider:'cloudflare',url:'https://example.test/s/public'});
+assert(!dialog.open&&byId('btn-provider').hidden,'chooser stayed open after publication');
+byId('provider-confirm').click();
+assert(!requests.some(function(r){return r.path==='/api/share/switch';}),'stale action replaced a working link');
+""")
+try run("frontend","provider-failure","""
+var dialog=byId('provider-dialog');
+byId('btn-settings').click();
+var failure={status:'error',attempt:'failure',provider:'pinggy',error:'fixture failure'};
+publish(failure);
+assert(!dialog.open,'provider offer covered settings');
+byId('settings-cancel').click();
+assert(dialog.open&&byId('provider-reason').textContent.includes('Pinggy'),'failure should prompt immediately after settings');
+byId('provider-hide').checked=true;
+dialog.emit('cancel',{preventDefault:function(){}});
+assert(!dialog.open,'Escape did not dismiss the chooser');
+var patch=requests.find(function(r){return r.path==='/api/settings';});
+assert(patch&&JSON.parse(patch.opts.body).hideProviderPrompt===true,'Escape lost preference');
+""")
+try run("frontend","provider-manual","""
+var dialog=byId('provider-dialog');
+var share={status:'installing',attempt:'second',provider:'cloudflare'};
+publish(share,{hideProviderPrompt:true});
+assert(!byId('btn-provider').hidden,'switch unavailable while installing');
+share.status='error';
+publish(share,{hideProviderPrompt:true});
+assert(!dialog.open&&!byId('btn-provider').hidden,'suppression should still allow manual offers');
+byId('btn-provider').click();
+var choices=byId('provider-options').querySelectorAll('input');
+assert(choices[0].value==='pinggy'&&choices[1].value==='localhost.run','wrong options');
+choices[0].checked=false;choices[1].checked=true;
+byId('provider-options').emit('change');
+assert(byId('provider-confirm-label').textContent.includes('localhost.run'),'ambiguous confirmation');
+byId('provider-confirm').click();byId('provider-confirm').click();
+var switches=requests.filter(function(r){return r.path==='/api/share/switch';});
+var body=JSON.parse(switches[0].opts.body);
+assert(switches.length===1&&body.attempt==='second'&&body.provider==='localhost.run','wrong or duplicate switch');
+assert(!requests.some(function(r){return r.path==='/api/settings';}),'session change overwrote preference');
 """)
 try run("frontend","request","""
 assert(!byId('request-panel').hidden,'pending requests panel hidden');

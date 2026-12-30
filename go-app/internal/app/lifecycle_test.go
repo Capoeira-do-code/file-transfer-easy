@@ -2,8 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,7 +51,11 @@ func lifecycleFixture(t *testing.T) (*App, *fakeTunnel) {
 	t.Helper()
 	a := New(t.TempDir(), &noopNative{}, testAssets())
 	f := &fakeTunnel{}
-	a.tunnel = f
+	a.newTunnel = func(string) tunnelRunner { return f }
+	a.checkRoute = func(context.Context, string, string) bool { return true }
+	a.localNetwork = func() *net.IPNet {
+		return &net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(8, 32)}
+	}
 	a.waitDNS = func(context.Context, string, tunnel.Logf) bool { return true }
 	p := filepath.Join(t.TempDir(), "hello.txt")
 	if err := os.WriteFile(p, []byte("hello"), 0600); err != nil {
@@ -109,10 +114,13 @@ func TestDNSFailureDoesNotPublishAndRetryClosesOldServer(t *testing.T) {
 	if err := a.CopyLink(); err == nil {
 		t.Fatal("copied an unverified link")
 	}
-	a.mu.RLock()
-	port, token := a.publicPort, a.shareToken
-	a.mu.RUnlock()
-	old := fmt.Sprintf("http://127.0.0.1:%d/s/%s/", port, token)
+	old := a.LocalURL() + "/"
+	if old == "/" || a.ShareToken() != "" {
+		t.Fatal("only the independent local listener should survive DNS failure")
+	}
+	if err := a.CopyLocalLink(); err != nil || a.native.(*noopNative).clipboard+"/" != old {
+		t.Fatalf("LAN link not copied: %v", err)
+	}
 	client := &http.Client{Timeout: time.Second}
 	res, err := client.Get(old)
 	if err != nil {
@@ -166,5 +174,83 @@ func TestClosingPreventsLaterStartup(t *testing.T) {
 	}
 	if f.Running() {
 		t.Fatal("tunnel running after quit")
+	}
+}
+
+func TestSlowSubscriberGetsFinalStateWithoutAnotherUpdate(t *testing.T) {
+	a := New(t.TempDir(), nil, testAssets())
+	defer a.Close()
+	updates, unsubscribe := a.Subscribe()
+	defer unsubscribe()
+	for _, status := range []ShareStatus{StatusPreparing, StatusStarting, StatusLive, StatusStopping, StatusStopped} {
+		a.mu.Lock()
+		a.status = status
+		a.mu.Unlock()
+		a.publish()
+	}
+	var state State
+	if err := json.Unmarshal(<-updates, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.Share.Status != string(StatusStopped) {
+		t.Fatalf("slow subscriber saw stale link state: %+v", state.Share)
+	}
+}
+
+func TestBeginShareKeepsLocalLinkWhilePublishing(t *testing.T) {
+	a, runner := lifecycleFixture(t)
+	waiting, publish := make(chan struct{}), make(chan struct{})
+	a.waitDNS = func(ctx context.Context, _ string, _ tunnel.Logf) bool {
+		close(waiting)
+		select {
+		case <-ctx.Done():
+			return false
+		case <-publish:
+			return true
+		}
+	}
+	updates, unsubscribe := a.Subscribe()
+	defer unsubscribe()
+	started := make(chan struct{})
+	go func() {
+		defer close(started)
+		if err := a.BeginShare(); err != nil {
+			t.Errorf("begin share: %v", err)
+		}
+	}()
+	await(t, started)
+	await(t, waiting)
+	before := a.Snapshot().Share
+	if before.Status != "checking" || before.URL != "" || before.PreparingSince == "" || before.LanURL == "" {
+		t.Fatalf("unexpected publishing state %+v", before)
+	}
+	if a.CopyLink() == nil || a.CopyLocalLink() != nil || a.LocalURL() != before.LanURL {
+		t.Fatal("only the local link should be available")
+	}
+	second := make(chan struct{})
+	go func() { defer close(second); _ = a.BeginShare() }()
+	await(t, second)
+	close(publish)
+	timeout := time.After(4 * time.Second)
+	for {
+		select {
+		case payload := <-updates:
+			var state State
+			if err := json.Unmarshal(payload, &state); err != nil {
+				t.Fatal(err)
+			}
+			if state.Share.Status != "live" {
+				continue
+			}
+			if !runner.Running() || before.LanURL != state.Share.LanURL || state.Share.PreparingSince != "" || a.CopyLink() != nil {
+				t.Fatalf("failed transition to live %+v", state.Share)
+			}
+			if err := a.StopShare(); err != nil || a.LocalURL() != "" || runner.Running() {
+				t.Fatalf("session survived stop: %v", err)
+			}
+			return
+		case <-timeout:
+			t.Fatal("no publication update")
+		}
 	}
 }

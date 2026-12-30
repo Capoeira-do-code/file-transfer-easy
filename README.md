@@ -1,15 +1,52 @@
 # File Transfer Easy
 
-App de escritorio para compartir y recibir archivos mediante un enlace público.
+Comparte archivos y carpetas desde tu ordenador. La otra persona abre el
+enlace o escanea un QR y puede descargar desde el navegador del móvil o del
+ordenador. Mantén la aplicación abierta mientras dure la transferencia.
 
-## Versión 1.1.0
+[Guía de uso](go-app/README.md) · [Compilar e instalar](go-app/BUILDING.md) · [Notas de versión](RELEASE_NOTES.md)
 
-La versión 1.1.0 incluye una interfaz compacta, temas claro y oscuro sincronizados
-con la página pública, ajustes, contraseñas por archivo, carpeta o página,
-subidas configurables, historial con nombres, bloqueo de IP y aprobación de
-visitantes. Los textos se han simplificado y los errores muestran el motivo
-concreto. En Windows se corrigen la ventana vacía, los iconos duplicados de la
-bandeja y el icono «W» de la barra de tareas.
+![Inicio de File Transfer Easy con los ajustes de enlace, acceso y recepción](docs/inicio.png)
+
+## Versión 1.3.0
+
+Elige **Internet** o **Red local** antes de añadir archivos. Para internet hay
+tres servicios gratuitos sin registro. En [Configuración → Internet](docs/proveedores.png)
+puedes elegir **Cloudflare**, **Pinggy** o **localhost.run** para los próximos
+enlaces. Cloudflare sigue siendo la opción inicial.
+
+Si el enlace falla o tarda 30 segundos, la app [te propone otro servicio](docs/cambiar-proveedor.png).
+El cambio requiere tu confirmación y mantiene el enlace local y su QR.
+Marca **No volver a mostrar** para ocultar el aviso. Siempre puedes pulsar
+**Cambiar proveedor** mientras esperas.
+
+**Solo red local** permite compartir sin internet en la misma subred IPv4
+privada. Usa HTTP sin cifrado, así que conviene reservarlo para redes de
+confianza. En macOS también puedes soltar archivos y carpetas sobre el
+icono de la barra de menús, incluso con la ventana oculta.
+
+En **Acceso** puedes exigir contraseña o aprobar a cada visitante. Activa
+**Recibir archivos** para que otras personas puedan enviarte documentos. Los
+archivos recibidos se añaden a la lista compartida y quedan disponibles para
+los demás visitantes con acceso.
+
+[Publicación del enlace](docs/publicacion.png) · [Iconos de la barra de macOS](docs/barra-macos.png) · [Modo oscuro](docs/sesion.png) · [Página móvil](docs/recibir.png)
+
+### Compilar los siete paquetes
+
+El siguiente comando se ejecuta en la raíz del proyecto desde una sesión
+gráfica de macOS con los [requisitos de compilación](go-app/BUILDING.md) instalados.
+
+```bash
+bash go-app/scripts/build-all-macos.sh
+```
+
+El script ejecuta las pruebas y genera en `go-app/dist/` el instalador y el
+portable de Windows x64, el DMG universal de macOS y los paquetes DEB y TAR.GZ
+de Linux para AMD64 y ARM64, junto con sus sumas SHA-256. También puedes
+[compilar cada plataforma por separado](go-app/BUILDING.md).
+
+## Descargas de la versión anterior 1.1.0
 
 | Plataforma | Descargas |
 | --- | --- |
@@ -31,7 +68,8 @@ al abrirlo en otro equipo. Consulta [las indicaciones de macOS](go-app/MACOS_REL
 **Antes de actualizar, cierra la versión anterior desde «Salir» en la bandeja del
 sistema y después abre la nueva.**
 
-## Documentación de la versión original en Python
+<details>
+<summary>Documentación de la versión original en Python</summary>
 
 App de escritorio para compartir archivos desde tu ordenador con una web cuidada para clientes y un panel admin integrado en una ventana nativa. Publica con Tailscale Funnel, Cloudflare Quick Tunnel o un puerto propio.
 
@@ -158,3 +196,5 @@ Ejecuta pruebas:
 ```powershell
 python -m unittest discover -s tests
 ```
+
+</details>

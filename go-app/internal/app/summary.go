@@ -15,6 +15,8 @@ func summaryOf(state State) Summary {
 		Items:      state.Totals.Items,
 		Files:      state.Totals.Files,
 		BytesText:  state.Totals.BytesText,
+		Receiving:  state.Settings.UploadsEnabled,
+		LocalOnly:  state.Settings.LocalOnly,
 	}
 	for _, visitor := range state.Visitors {
 		if visitor.Online {
@@ -29,9 +31,35 @@ func summaryOf(state State) Summary {
 	return summary
 }
 
+// The UI and native menus distinguish a usable LAN fallback from a
+// failed startup with no server. Don't offer to copy a stale link.
+func (s Summary) IsPreparing() bool {
+	switch s.Status {
+	case StatusPreparing, StatusInstalling, StatusStarting, StatusChecking:
+		return true
+	}
+	return false
+}
+
+func (s Summary) CanStart() bool {
+	return (s.Items > 0 || s.Receiving) &&
+		(s.Status == StatusIdle || s.Status == StatusStopped || s.Status == StatusError)
+}
+
+func (s Summary) CanStop() bool {
+	return s.IsPreparing() || s.Status == StatusLive || (s.Status == StatusError && s.LANURL != "")
+}
+
+func (s Summary) CanCopyLocal() bool {
+	return s.CanStop() && s.LANURL != "" && s.LANURL != s.URL && s.Status != StatusPreparing
+}
+
 // ContentLine describes what is being shared, e.g. "3 elementos · 12 archivos · 80 MB".
 func (s Summary) ContentLine() string {
 	if s.Items == 0 {
+		if s.Receiving {
+			return "Recepción de archivos activada"
+		}
 		return "Nada compartido todavía"
 	}
 
@@ -46,28 +74,32 @@ func (s Summary) ContentLine() string {
 
 // ActivityLine describes the share status and who is on the other end.
 func (s Summary) ActivityLine() string {
+	if s.Status == StatusError && s.CanCopyLocal() {
+		return "Solo disponible en la red local"
+	}
 	if s.Status != StatusLive {
 		return s.StatusText
 	}
 
-	parts := []string{"Compartiendo"}
+	title := "Compartiendo"
+	if s.LocalOnly {
+		title = "Red local"
+	}
+	parts := []string{title}
 	if s.Online > 0 {
 		parts = append(parts, fmt.Sprintf("%d viendo", s.Online))
 	}
 	if s.Active > 0 {
-		parts = append(parts, plural(s.Active, "descarga", "descargas"))
+		parts = append(parts, plural(s.Active, "transferencia", "transferencias"))
 	}
 	if len(parts) == 1 {
-		return "Compartiendo · nadie conectado"
+		return title + " · nadie conectado"
 	}
 	return strings.Join(parts, " · ")
 }
 
 // Tooltip is the hover text for the tray icon.
 func (s Summary) Tooltip() string {
-	if s.Status != StatusLive {
-		return "File Transfer Easy · " + s.StatusText
-	}
 	return "File Transfer Easy · " + s.ActivityLine()
 }
 

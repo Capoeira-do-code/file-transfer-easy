@@ -43,7 +43,7 @@ func buildTray(wails *application.App, core *app.App, desktop *desktopBridge) {
 		desktop.ShowWindow()
 	})
 
-	openPage := menu.Add("Ver la página pública")
+	openPage := menu.Add("Abrir el enlace")
 	openPage.OnClick(func(*application.Context) {
 		if err := core.OpenPublicPage(); err != nil {
 			core.Tracker.Logf("warn", "%s", err.Error())
@@ -53,6 +53,13 @@ func buildTray(wails *application.App, core *app.App, desktop *desktopBridge) {
 	copyLink := menu.Add("Copiar enlace")
 	copyLink.OnClick(func(*application.Context) {
 		if err := core.CopyLink(); err != nil {
+			core.Tracker.Logf("warn", "%s", err.Error())
+		}
+	})
+
+	copyLocal := menu.Add("Copiar enlace local")
+	copyLocal.OnClick(func(*application.Context) {
+		if err := core.CopyLocalLink(); err != nil {
 			core.Tracker.Logf("warn", "%s", err.Error())
 		}
 	})
@@ -79,6 +86,13 @@ func buildTray(wails *application.App, core *app.App, desktop *desktopBridge) {
 
 	menu.AddSeparator()
 
+	start := menu.Add("Compartir")
+	start.OnClick(func(*application.Context) {
+		if err := core.BeginShare(); err != nil {
+			core.Tracker.Logf("warn", "%s", err.Error())
+		}
+	})
+
 	stop := menu.Add("Dejar de compartir")
 	stop.OnClick(func(*application.Context) { go core.StopShare() })
 
@@ -87,6 +101,9 @@ func buildTray(wails *application.App, core *app.App, desktop *desktopBridge) {
 		wails.Quit()
 	})
 
+	for _, action := range []*application.MenuItem{openPage, copyLink, copyLocal, start, stop} {
+		action.SetEnabled(false)
+	}
 	tray.SetMenu(menu)
 	if runtime.GOOS == "darwin" {
 		tray.OnClick(tray.ShowMenu)
@@ -95,13 +112,16 @@ func buildTray(wails *application.App, core *app.App, desktop *desktopBridge) {
 	}
 
 	desktop.adoptTray(&trayHandles{
-		tray:     tray,
-		content:  content,
-		activity: activity,
-		copyLink: copyLink,
-		openPage: openPage,
-		stop:     stop,
+		tray:      tray,
+		content:   content,
+		activity:  activity,
+		copyLink:  copyLink,
+		copyLocal: copyLocal,
+		start:     start,
+		openPage:  openPage,
+		stop:      stop,
 	})
+	core.MarkDirty()
 }
 
 // trayHandles are the menu items the bridge keeps up to date.
@@ -111,6 +131,8 @@ type trayHandles struct {
 	content       *application.MenuItem
 	activity      *application.MenuItem
 	copyLink      *application.MenuItem
+	copyLocal     *application.MenuItem
+	start         *application.MenuItem
 	openPage      *application.MenuItem
 	stop          *application.MenuItem
 }
@@ -131,8 +153,20 @@ func (h *trayHandles) refresh(summary app.Summary) {
 
 	live := summary.Status == app.StatusLive && summary.URL != ""
 	h.copyLink.SetEnabled(live)
-	h.openPage.SetEnabled(live || summary.LANURL != "")
-	h.stop.SetEnabled(summary.Status != app.StatusIdle && summary.Status != app.StatusStopped)
+	h.copyLocal.SetEnabled(summary.CanCopyLocal())
+	h.openPage.SetEnabled(live || summary.CanCopyLocal())
+	h.start.SetEnabled(summary.CanStart())
+	if summary.Status == app.StatusError {
+		h.start.SetLabel("Reintentar")
+	} else {
+		h.start.SetLabel("Compartir")
+	}
+	h.stop.SetEnabled(summary.CanStop())
+	if summary.IsPreparing() {
+		h.stop.SetLabel("Cancelar")
+	} else {
+		h.stop.SetLabel("Dejar de compartir")
+	}
 
 	h.tray.SetTooltip(summary.Tooltip())
 }

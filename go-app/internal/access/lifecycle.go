@@ -10,3 +10,17 @@ func (m *Manager) RevokeSessions() {
 	m.mu.Unlock()
 	m.changed()
 }
+
+// RevokeLink retires an internet attempt without interrupting an approved
+// visitor using the independent local link.
+func (m *Manager) RevokeLink(link string) {
+	m.mu.Lock()
+	for id, session := range m.sessions {
+		if session.Link == link {
+			delete(m.requests, session.RequestID)
+			delete(m.sessions, id)
+		}
+	}
+	m.mu.Unlock()
+	m.changed()
+}

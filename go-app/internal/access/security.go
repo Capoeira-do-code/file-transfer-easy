@@ -88,6 +88,10 @@ func (m *Manager) revokeLocked() {
 }
 
 func (m *Manager) NewSession(ip string) (string, error) {
+	return m.NewLinkSession(ip, "")
+}
+
+func (m *Manager) NewLinkSession(ip, link string) (string, error) {
 	ip = normalIP(ip)
 	if ip == "" {
 		return "", errors.New("IP no válida")
@@ -103,7 +107,7 @@ func (m *Manager) NewSession(ip string) (string, error) {
 		m.mu.Unlock()
 		return "", errors.New("hay demasiadas sesiones; vuelve a intentarlo más tarde")
 	}
-	m.sessions[id] = &session{IP: ip, Expires: now.Add(sessionLifetime), Grants: map[string]bool{}}
+	m.sessions[id] = &session{Link: link, IP: ip, Expires: now.Add(sessionLifetime), Grants: map[string]bool{}}
 	m.mu.Unlock()
 	return id, nil
 }
@@ -119,10 +123,14 @@ func (m *Manager) pruneSessionsLocked(now time.Time) {
 	}
 }
 func (m *Manager) ValidSession(id, ip string) bool {
+	return m.ValidLinkSession(id, ip, "")
+}
+
+func (m *Manager) ValidLinkSession(id, ip, link string) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	s := m.sessions[id]
-	return s != nil && s.IP == normalIP(ip) && time.Now().Before(s.Expires)
+	return s != nil && s.Link == link && s.IP == normalIP(ip) && time.Now().Before(s.Expires)
 }
 
 func (m *Manager) authorizeLocked(id, ip string) Decision {

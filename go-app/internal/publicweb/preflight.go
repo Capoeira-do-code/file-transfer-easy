@@ -7,7 +7,38 @@ import (
 	"os"
 )
 
+var errNotRegular = errors.New("este elemento ya no es un archivo descargable")
+
+// Check the type before opening (a pipe could block) and verify that the
+// handle still refers to the same file. Preflight and both download routes
+// must agree on what is downloadable.
+func openRegular(path string) (*os.File, os.FileInfo, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, nil, errNotRegular
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && (!info.Mode().IsRegular() || !os.SameFile(info, before)) {
+		err = errNotRegular
+	}
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	return file, info, nil
+}
+
 func fileError(err error) (int, string) {
+	if errors.Is(err, errNotRegular) {
+		return http.StatusConflict, "Este elemento ya no es un archivo descargable"
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return http.StatusNotFound, "El archivo ya no existe en el equipo del propietario"
 	}
@@ -29,23 +60,13 @@ func (s *Server) handleDownloadCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "locked": true, "error": "Introduce la contraseña de este archivo o carpeta"})
 		return
 	}
-	f, err := os.Open(entry.Path)
+	f, _, err := openRegular(entry.Path)
 	if err != nil {
 		code, message := fileError(err)
 		writeJSON(w, code, map[string]any{"ok": false, "error": message})
 		return
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		code, message := fileError(err)
-		writeJSON(w, code, map[string]any{"ok": false, "error": message})
-		return
-	}
-	if !info.Mode().IsRegular() {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "Este elemento ya no es un archivo descargable"})
-		return
-	}
+	f.Close()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "url": "/s/" + s.token + "/download/" + url.PathEscape(entry.ID)})
 }
 func (s *Server) handleZipCheck(w http.ResponseWriter, r *http.Request) {
@@ -58,22 +79,19 @@ func (s *Server) handleZipCheck(w http.ResponseWriter, r *http.Request) {
 			skipped++
 			continue
 		}
-		f, err := os.Open(entry.Path)
+		f, info, err := openRegular(entry.Path)
 		if err != nil {
 			code, message := fileError(err)
 			writeJSON(w, code, map[string]any{"ok": false, "error": message})
 			return
 		}
-		info, err := f.Stat()
 		f.Close()
-		if err != nil {
-			code, message := fileError(err)
-			writeJSON(w, code, map[string]any{"ok": false, "error": message})
+		if info.Size() != entry.Size {
+			s.store.Rescan(true)
+			writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "La lista de archivos ha cambiado. Vuelve a descargar el ZIP"})
 			return
 		}
-		if info.Mode().IsRegular() {
-			count++
-		}
+		count++
 	}
 	if count == 0 {
 		code, message := http.StatusNotFound, "No hay archivos para descargar"

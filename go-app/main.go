@@ -1,10 +1,10 @@
 // Command file-transfer-easy is a desktop app for sharing files from your own
-// machine: drop files or folders on the window, get a public link, and watch
+// machine: drop files or folders on the window, get a link, and watch
 // live who opens it and what they download.
 //
 // The window is a Wails v3 webview pointed at a loopback HTTP server, so the
-// whole UI is plain HTML talking plain HTTP. Sharing happens over a Cloudflare
-// quick tunnel run by the installed cloudflared.
+// whole UI is plain HTML talking plain HTTP. Sharing can stay on the local
+// network or use the selected internet provider.
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -61,7 +62,8 @@ func run() error {
 	core := app.New(dataDir, desktop, public)
 	defer core.Close()
 
-	ui := uiserver.New(core, frontend, newUIToken())
+	uiToken := newUIToken()
+	ui := uiserver.New(core, frontend, uiToken)
 	uiURL, err := ui.Start()
 	if err != nil {
 		return err
@@ -70,8 +72,8 @@ func run() error {
 
 	wails := application.New(application.Options{
 		Name:        appName,
-		Description: "Envía archivos entre dispositivos que no están en la misma red · " + version,
-		Icon:        icon("appicon.png"),
+		Description: "Comparte y recibe archivos por internet o en tu red local · " + version,
+		Icon:        appIcon(),
 		Linux: application.LinuxOptions{
 			ProgramName: "file_transfer_easy",
 		},
@@ -80,6 +82,14 @@ func run() error {
 			// Closing the window hides it to the tray, so the app must survive
 			// having no windows on screen.
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
+		RawMessageHandler: func(window application.Window, message string, origin *application.OriginInfo) {
+			if window.Name() != "main" || !trustedDropOrigin(origin, uiURL) {
+				return
+			}
+			if paths := droppedPaths(message, uiToken); len(paths) > 0 {
+				go desktop.AddDroppedPaths(paths)
+			}
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "com.filetransfereasy.desktop",
@@ -106,17 +116,17 @@ func run() error {
 		Height:    720,
 		MinWidth:  820,
 		MinHeight: 560,
-		// Native file drop is handled entirely in Go: the paths never reach the
-		// page, which is what lets the UI stay a plain sandboxed web page.
+		// Wails resolves paths natively and dispatches them to the window's
+		// handlePlatformFileDrop callback. See the loopback bridge in app.js.
 		EnableFileDrop:             true,
 		DefaultContextMenuDisabled: true,
-		BackgroundColour:           application.NewRGB(32, 32, 32),
+		BackgroundColour:           application.NewRGB(246, 248, 252),
 		InitialPosition:            application.WindowCentered,
 		Mac: application.MacWindow{
 			// The inset title bar gives the traffic lights room while letting
 			// the page paint the whole window.
 			TitleBar:                application.MacTitleBarHiddenInset,
-			InvisibleTitleBarHeight: 28,
+			InvisibleTitleBarHeight: 8,
 			Backdrop:                application.MacBackdropNormal,
 		},
 	})
@@ -126,16 +136,6 @@ func run() error {
 	// Clicking the Dock icon should bring a hidden sharing window back.
 	wails.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) {
 		desktop.ShowWindow()
-	})
-
-	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-		paths := event.Context().DroppedFiles()
-		if len(paths) == 0 {
-			return
-		}
-		if err := core.AddPaths(paths); err != nil {
-			core.Tracker.Logf("warn", "%s", err.Error())
-		}
 	})
 
 	// Closing the window keeps the app alive in the tray, which is what a
@@ -203,6 +203,14 @@ func launchPaths(args []string, workingDir string) []string {
 		}
 	}
 	return paths
+}
+
+func appIcon() []byte {
+	if runtime.GOOS == "darwin" {
+		// Wails replaces the Dock icon at launch. Match the bundle's .icns margins.
+		return icon("iconset/icon_1024.png")
+	}
+	return icon("appicon.png")
 }
 
 func icon(name string) []byte {

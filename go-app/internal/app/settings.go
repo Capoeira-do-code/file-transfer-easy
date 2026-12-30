@@ -7,15 +7,30 @@ import (
 )
 
 func (a *App) UpdateSettings(patch access.SettingsPatch) error {
+	// A mode change and StartShare must agree on the network exposure.
+	// Keep the check and the durable update atomic with respect to startup.
+	a.mu.Lock()
+	if patch.LocalOnly != nil && *patch.LocalOnly != a.Access.Settings().LocalOnly &&
+		(a.lanSrv != nil || a.publicSrv != nil || (a.status != StatusIdle && a.status != StatusStopped && a.status != StatusError)) {
+		a.mu.Unlock()
+		return errors.New("deja de compartir antes de cambiar el tipo de enlace")
+	}
 	if err := a.Access.UpdateSettings(patch); err != nil {
+		a.mu.Unlock()
 		return err
 	}
-	a.mu.Lock()
 	if a.settingsError != "" {
 		a.settingsError = ""
 		a.status, a.shareError = StatusIdle, ""
 	}
+	// A receive-only link has no purpose once uploads are turned off. This
+	// also covers a link being prepared or serving as a LAN fallback.
+	stopEmptyLink := patch.UploadsEnabled != nil && !*patch.UploadsEnabled &&
+		a.status != StatusIdle && a.status != StatusStopped && a.status != StatusStopping && a.Store.IsEmpty()
 	a.mu.Unlock()
+	if stopEmptyLink {
+		return a.StopShare()
+	}
 	a.MarkDirty()
 	return nil
 }

@@ -1,6 +1,9 @@
 package tunnel
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"net/http"
@@ -9,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -104,5 +108,50 @@ func TestCancelledInstallLeavesNoCachedBinary(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("cancelled install left cache files: %v", entries)
+	}
+}
+
+func TestStalledInstallDoesNotWaitForFullDownloadTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		original := http.DefaultTransport
+		http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})
+		defer func() { http.DefaultTransport = original }()
+		started := time.Now()
+		err := download(t.Context(), "https://fixture.invalid/", "", false)
+		if !errors.Is(err, errDownloadStalled) || time.Since(started) != downloadIdleTimeout {
+			t.Fatalf("after %v: %v", time.Since(started), err)
+		}
+	})
+}
+
+func TestExtractBinaryRejectsIncompleteGzip(t *testing.T) {
+	var body bytes.Buffer
+	gz := gzip.NewWriter(&body)
+	archive := tar.NewWriter(gz)
+	content := []byte("fixture binary")
+	if err := archive.WriteHeader(&tar.Header{Name: "./cloudflared", Typeflag: tar.TypeReg, Size: int64(len(content))}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := archive.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "cloudflared")
+	if err := extractBinary(bytes.NewReader(body.Bytes()[:body.Len()-3]), target); err == nil {
+		t.Fatal("incomplete gzip accepted")
+	}
+	if err := extractBinary(bytes.NewReader(body.Bytes()), target); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, content) {
+		t.Fatalf("invalid extracted file: %q, %v", got, err)
 	}
 }

@@ -270,6 +270,12 @@ func TestUploadsDisabledTraversalLimitAndNoOverwrite(t *testing.T) {
 	if len(transfers) < 2 || transfers[0].Kind != "upload" || stats.Downloads != 0 {
 		t.Fatal("upload progress/statistics not tracked correctly")
 	}
+	for _, transfer := range transfers {
+		if transfer.Status == "done" && transfer.Name == filepath.Base(imported[1]) {
+			return
+		}
+	}
+	t.Fatal("renamed destination missing from successful transfers")
 }
 
 type policyReader struct {

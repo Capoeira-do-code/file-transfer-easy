@@ -39,12 +39,15 @@ Instalación sin administrador del .tar.gz:
   Extrae el archivo y ejecuta ./install.sh.
   Instala previamente GTK3, WebKitGTK 4.1, xdg-utils y Python 3.
 
-Añade archivos o carpetas en la ventana. También puedes abrirlos con la app
-desde el gestor de archivos. La bandeja depende del entorno de escritorio;
-si no aparece, abre otra vez la app desde el lanzador para recuperar la ventana.
+Elige en los ajustes cómo compartir antes de añadir archivos o carpetas.
+En Configuración → Internet puedes elegir Cloudflare, Pinggy o localhost.run.
+Solo Cloudflare necesita descargar cloudflared si aún no está disponible.
+Si el enlace tarda, pulsa «Cambiar proveedor». En una red de confianza
+también puedes compartir con el modo de red local (HTTP).
 
-El enlace se crea al añadir contenido. Mantén el equipo encendido y la app
-abierta durante las descargas. La primera sesión descarga cloudflared.
+Mantén el equipo encendido y la app abierta durante las transferencias.
+Cerrar la ventana mantiene la sesión. Si el entorno de escritorio no muestra
+la bandeja, abre la app desde el lanzador para recuperar la ventana.
 """.replace("VERSION", version).replace("ARCH", arch).encode()
 
 def archive(files):
@@ -88,26 +91,8 @@ for name, data in [("debian-binary", b"2.0\n"), ("control.tar.gz", archive({"con
     if len(data) % 2:
         deb.extend(b"\n")
 
-install = b'''#!/usr/bin/env sh
-set -eu
-cd "$(dirname "$0")"
-command -v python3 >/dev/null || { printf '%s\\n' 'Falta Python 3'; exit 1; }
-base="${XDG_DATA_HOME:-$HOME/.local/share}"
-mkdir -p "$HOME/.local/bin" "$base/applications" "$base/icons/hicolor/256x256/apps"
-install -m 755 file-transfer-easy "$HOME/.local/bin/file-transfer-easy"
-install -m 644 icon.png "$base/icons/hicolor/256x256/apps/com.filetransfereasy.desktop.png"
-python3 - "$HOME/.local/bin/file-transfer-easy" "$base/applications/org.wails.file_transfer_easy.desktop" <<'PY'
-import pathlib, sys
-slash = chr(92)
-executable = sys.argv[1].replace(slash, slash * 4).replace('"', slash * 2 + '"').replace('`', slash * 2 + '`').replace('$', slash * 2 + '$').replace('%', '%%')
-text = pathlib.Path("org.wails.file_transfer_easy.desktop").read_text()
-text = text.replace('Exec=file-transfer-easy %F', 'Exec="' + executable + '" %F')
-pathlib.Path(sys.argv[2]).write_text(text)
-PY
-if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$base/applications"; fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then gtk-update-icon-cache -f -t "$base/icons/hicolor" >/dev/null 2>&1 || true; fi
-printf '%s\\n' "Instalado. Abre File Transfer Easy desde el lanzador."
-'''
+# read_text normalises CRLF in Windows checkouts.
+install = (root / "scripts/install-linux.sh").read_text(encoding="utf-8").encode()
 outputs = {
     prefix + ".deb": bytes(deb),
     prefix + ".tar.gz": archive({

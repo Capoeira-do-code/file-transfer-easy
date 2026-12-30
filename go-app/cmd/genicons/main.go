@@ -58,55 +58,29 @@ func roundedRect(x0, y0, x1, y1, radius float64) shape {
 	}
 }
 
-func triangle(ax, ay, bx, by, cx, cy float64) shape {
-	sign := func(x1, y1, x2, y2, x3, y3 float64) float64 {
-		return (x1-x3)*(y2-y3) - (x2-x3)*(y1-y3)
-	}
-	return func(x, y float64) bool {
-		d1 := sign(x, y, ax, ay, bx, by)
-		d2 := sign(x, y, bx, by, cx, cy)
-		d3 := sign(x, y, cx, cy, ax, ay)
-		hasNeg := d1 < 0 || d2 < 0 || d3 < 0
-		hasPos := d1 > 0 || d2 > 0 || d3 > 0
-		return !(hasNeg && hasPos)
-	}
-}
-
-func union(shapes ...shape) shape {
-	return func(x, y float64) bool {
-		for _, s := range shapes {
-			if s(x, y) {
-				return true
-			}
-		}
-		return false
-	}
-}
-
-func subtract(base, cut shape) shape {
-	return func(x, y float64) bool { return base(x, y) && !cut(x, y) }
-}
-
-// ---------------------------------------------------------------- the artwork
-
-// glyph is the share mark: an arrow rising out of an open tray.
+// Two opposing strokes, matching the 32-unit mark in both webviews.
+// The round caps keep the tips legible at tray sizes.
 func glyph() shape {
-	shaft := roundedRect(0.445, 0.255, 0.555, 0.605, 0.055)
-	head := triangle(0.500, 0.185, 0.310, 0.400, 0.690, 0.400)
-
-	// The tray is a thick rounded rect with its top half carved away, leaving
-	// an upward-opening bracket the arrow appears to rise from.
-	trayOuter := roundedRect(0.245, 0.545, 0.755, 0.815, 0.075)
-	trayInner := roundedRect(0.335, 0.455, 0.665, 0.725, 0.045)
-	tray := subtract(trayOuter, trayInner)
-
-	return union(shaft, head, tray)
+	return func(x, y float64) bool {
+		x, y = 32*x, 32*y
+		if y > 16 {
+			x, y = 32-x, 32-y
+		}
+		dx := x - math.Max(7, math.Min(24, x))
+		dy := y - 12
+		if dx*dx+dy*dy <= 1.6*1.6 {
+			return true
+		}
+		t := math.Max(0, math.Min(5, (x-19+y-7)/2))
+		dx, dy = x-19-t, y-7-t
+		return dx*dx+dy*dy <= 1.6*1.6
+	}
 }
 
-// tint is the colour ramp used on the app icon, a soft vertical indigo gradient.
+// A little extra light on the upper edge makes the mark distinct in the Dock.
 func tint(y float64) color.RGBA {
-	top := color.RGBA{R: 0x81, G: 0x78, B: 0xee, A: 0xff}
-	bottom := color.RGBA{R: 0x47, G: 0x40, B: 0xbd, A: 0xff}
+	top := color.RGBA{R: 0x49, G: 0x83, B: 0xff, A: 0xff}
+	bottom := color.RGBA{R: 0x17, G: 0x47, B: 0xd5, A: 0xff}
 	mix := func(a, b uint8) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*y) }
 	return color.RGBA{
 		R: mix(top.R, bottom.R),
@@ -116,32 +90,51 @@ func tint(y float64) color.RGBA {
 	}
 }
 
-// renderApp draws the full app icon: a tinted squircle with the glyph knocked
-// out in white.
-func renderApp(size int) *image.RGBA {
-	// Apple's icon grid insets the artwork slightly; matching it keeps the icon
-	// from looking oversized next to system apps.
-	plate := roundedRect(0.04, 0.04, 0.96, 0.96, 0.2237*0.92)
-	mark := glyph()
+// A smaller inset keeps Windows notification-area and Linux launcher
+// icons recognisable even on a 16 px canvas. The Dock uses Apple's larger
+// optical margin and a subtle edge to separate it from the wallpaper.
+func renderApp(size int) *image.RGBA { return renderPlate(size, 0.04) }
 
+func renderPlate(size int, inset float64) *image.RGBA {
+	scale := 1 - inset*2
+	plate := roundedRect(0, 0, 1, 1, 0.226)
+	inner := roundedRect(0.006, 0.009, 0.994, 0.995, 0.22)
+	mark := glyph()
 	return render(size, func(x, y float64) (color.RGBA, float64) {
+		x, y = (x-inset)/scale, (y-inset)/scale
 		if !plate(x, y) {
 			return color.RGBA{}, 0
 		}
 		if mark(x, y) {
-			return color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, 1
+			return color.RGBA{R: 255, G: 255, B: 255, A: 255}, 1
 		}
-		return tint(y), 1
+		base := tint(y)
+		if size < 48 {
+			return base, 1
+		}
+		// Top-left highlight, bevel and a short shadow under each stroke.
+		light := .10 * math.Max(0, 1-x-y)
+		if !inner(x, y) {
+			light += .26 - .44*y
+		}
+		if mark(x, y-0.012) {
+			light -= .16
+		}
+		channel := func(c uint8) uint8 {
+			if light < 0 {
+				return uint8(float64(c) * (1 + light))
+			}
+			return uint8(float64(c) + (255-float64(c))*light)
+		}
+		return color.RGBA{R: channel(base.R), G: channel(base.G), B: channel(base.B), A: 255}, 1
 	})
 }
 
 // renderGlyph draws the bare mark in a single colour, for tray icons.
 func renderGlyph(size int, fill color.RGBA) *image.RGBA {
 	mark := glyph()
-	// Tray icons need breathing room inside their slot, so the glyph is scaled
-	// down and centred rather than filling the canvas.
-	const inset = 0.08
-	scale := 1.0 / (1.0 - 2*inset)
+	// Slightly enlarge the bare arrows in the tray.
+	const scale = 1.14
 
 	return render(size, func(x, y float64) (color.RGBA, float64) {
 		gx := (x-0.5)/scale + 0.5
@@ -265,7 +258,6 @@ func main() {
 	const dir = "build/icons"
 
 	black := color.RGBA{R: 0, G: 0, B: 0, A: 0xff}
-	white := color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 
 	steps := []struct {
 		name string
@@ -280,8 +272,8 @@ func main() {
 			return writePNG(filepath.Join(dir, "tray-template.png"), renderGlyph(44, black))
 		}},
 		{"tray.png", func() error {
-			// Windows tray icons sit on a dark taskbar far more often than not.
-			return writePNG(filepath.Join(dir, "tray.png"), renderGlyph(32, white))
+			// Keep contrast on both light and dark taskbars.
+			return writePNG(filepath.Join(dir, "tray.png"), renderApp(32))
 		}},
 		{"icon.ico", func() error {
 			return writeICO(filepath.Join(dir, "icon.ico"),
@@ -298,7 +290,7 @@ func main() {
 		}{
 			name: fmt.Sprintf("iconset/icon_%d.png", size),
 			run: func() error {
-				return writePNG(filepath.Join(dir, "iconset", fmt.Sprintf("icon_%d.png", size)), renderApp(size))
+				return writePNG(filepath.Join(dir, "iconset", fmt.Sprintf("icon_%d.png", size)), renderPlate(size, .10))
 			},
 		})
 	}

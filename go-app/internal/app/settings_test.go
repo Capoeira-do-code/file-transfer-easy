@@ -42,6 +42,33 @@ func TestReceiveOnlyShareStaysAvailableWithoutFiles(t *testing.T) {
 	}
 }
 
+func TestDisablingUploadsStopsOnlyReceiveOnlyLinks(t *testing.T) {
+	for _, receiveOnly := range []bool{false, true} {
+		a, tunnel := lifecycleFixture(t)
+		if receiveOnly {
+			a.Store.Clear()
+		}
+		enabled := true
+		if err := a.UpdateSettings(access.SettingsPatch{UploadsEnabled: &enabled}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.StartShare(); err != nil {
+			t.Fatal(err)
+		}
+		enabled = false
+		if err := a.UpdateSettings(access.SettingsPatch{UploadsEnabled: &enabled}); err != nil {
+			t.Fatal(err)
+		}
+		if receiveOnly {
+			if a.Status() != StatusStopped || a.ShareToken() != "" || tunnel.Running() {
+				t.Fatal("receive-only link stayed active after disabling uploads")
+			}
+		} else if a.Status() != StatusLive || !tunnel.Running() {
+			t.Fatal("disabling uploads interrupted a download link")
+		}
+	}
+}
+
 type requestNative struct {
 	noopNative
 	shows atomic.Int32

@@ -6,6 +6,7 @@ import (
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/access"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/activity"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/format"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/provider"
 )
 
 // ShareStatus is the lifecycle of the public link.
@@ -16,6 +17,7 @@ const (
 	StatusPreparing  ShareStatus = "preparing"
 	StatusInstalling ShareStatus = "installing"
 	StatusStarting   ShareStatus = "starting"
+	StatusChecking   ShareStatus = "checking"
 	StatusLive       ShareStatus = "live"
 	StatusStopping   ShareStatus = "stopping"
 	StatusStopped    ShareStatus = "stopped"
@@ -27,7 +29,8 @@ var statusText = map[ShareStatus]string{
 	StatusIdle:       "Listo",
 	StatusPreparing:  "Preparando…",
 	StatusInstalling: "Instalando cloudflared…",
-	StatusStarting:   "Creando el enlace…",
+	StatusStarting:   "Conectando con Cloudflare…",
+	StatusChecking:   "Verificando el enlace…",
 	StatusLive:       "Compartiendo",
 	StatusStopping:   "Deteniendo…",
 	StatusStopped:    "Detenido",
@@ -76,12 +79,16 @@ type HistoryView struct {
 }
 
 type ShareView struct {
-	Status     string `json:"status"`
-	StatusText string `json:"statusText"`
-	URL        string `json:"url"`
-	LanURL     string `json:"lanUrl"`
-	Error      string `json:"error"`
-	Since      string `json:"since"`
+	CheckingRoute  bool   `json:"checkingRoute,omitempty"`
+	Provider       string `json:"provider"`
+	Attempt        string `json:"attempt"`
+	Status         string `json:"status"`
+	StatusText     string `json:"statusText"`
+	URL            string `json:"url"`
+	LanURL         string `json:"lanUrl"`
+	Error          string `json:"error"`
+	Since          string `json:"since"`
+	PreparingSince string `json:"preparingSince,omitempty"`
 }
 
 type VisitorView struct {
@@ -261,11 +268,24 @@ func (a *App) shareView() ShareView {
 	defer a.mu.RUnlock()
 
 	view := ShareView{
-		Status:     string(a.status),
-		StatusText: statusText[a.status],
-		URL:        a.publicURL,
-		LanURL:     a.lanURL,
-		Error:      a.shareError,
+		CheckingRoute: a.status == StatusChecking && a.checkingRoute,
+		Provider:      a.provider,
+		Attempt:       a.attempt,
+		Status:        string(a.status),
+		StatusText:    statusText[a.status],
+		URL:           a.publicURL,
+		LanURL:        a.lanURL,
+		Error:         a.shareError,
+	}
+	if a.status == StatusStarting && a.provider != "" {
+		view.StatusText = "Conectando con " + provider.Name(a.provider) + "…"
+	}
+	if a.status == StatusChecking && a.provider != "" {
+		view.StatusText = "Verificando el enlace de " + provider.Name(a.provider) + "…"
+	}
+	switch a.status {
+	case StatusPreparing, StatusStarting, StatusInstalling, StatusChecking:
+		view.PreparingSince = a.preparingSince.UTC().Format(time.RFC3339)
 	}
 	if !a.liveSince.IsZero() {
 		view.Since = a.liveSince.UTC().Format(time.RFC3339)

@@ -1,7 +1,7 @@
 name: Build desktop app
 
 # Push a tag to cut a release:
-#   git tag v1.0.1 && git push origin v1.0.1
+#   git tag v1.2.0 && git push origin v1.2.0
 #
 # Running the workflow by hand just produces downloadable artifacts.
 on:
@@ -79,11 +79,14 @@ jobs:
           bash scripts/test-native-macos.sh
           go run ./cmd/genicons
           go test -race .
+          python3 scripts/test-desktop-drop.py
 
       - name: Construir el paquete y el .dmg
         run: |
           chmod +x scripts/build-macos.sh
           ./scripts/build-macos.sh
+          cd dist
+          shasum -a 256 -c "FileTransferEasy-$VERSION.dmg.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -140,6 +143,20 @@ jobs:
           desktop-file-validate /usr/share/applications/org.wails.file_transfer_easy.desktop
           xvfb-run -a dbus-run-session -- python3 ../scripts/test-linux-launch.py
 
+      - name: Probar el instalador por usuario del TAR.GZ
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          package="FileTransferEasy-$VERSION-linux-$ARCH"
+          work="$(mktemp -d "$RUNNER_TEMP/fte-linux.XXXXXX")"
+          tar -xzf "dist/$package.tar.gz" -C "$work"
+          export HOME="$work/Usuario de prueba"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          "$work/$package/install.sh"
+          test -x "$HOME/.local/bin/file-transfer-easy"
+          cmp /usr/bin/file-transfer-easy "$HOME/.local/bin/file-transfer-easy"
+          desktop-file-validate "$XDG_DATA_HOME/applications/org.wails.file_transfer_easy.desktop"
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
@@ -186,6 +203,15 @@ jobs:
           $env:PATH = "$env:PATH;C:\Program Files (x86)\NSIS"
           .\scripts\build-windows.ps1
 
+      - name: Verificar el EXE portable, el instalador y sus sumas SHA-256
+        shell: pwsh
+        run: |
+          if (-not (Get-Command -Name '7z','7zz' -ErrorAction SilentlyContinue)) {
+            choco install 7zip --no-progress -y
+            $env:PATH += ";$env:ProgramFiles\7-Zip"
+          }
+          python scripts/verify-windows.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
@@ -199,7 +225,7 @@ jobs:
   release:
     name: Publicar la release
     needs: [macos, windows, linux]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -228,5 +254,7 @@ jobs:
             El `.tar.gz` incluye un instalador por usuario. Requiere GTK3 y
             WebKitGTK 4.1; la bandeja depende del entorno de escritorio.
 
-            La primera vez que compartas algo, la app descarga `cloudflared`
-            automáticamente.
+            En Configuración → Internet puedes elegir Cloudflare, Pinggy o localhost.run.
+            Cloudflare descarga `cloudflared` si hace falta. Para
+            compartir por HTTP en una red de confianza sin abrir un túnel,
+            elige «Solo red local» antes de añadir los archivos.

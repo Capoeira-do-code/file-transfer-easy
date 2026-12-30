@@ -1,3 +1,60 @@
+# File Transfer Easy 1.3.0
+
+- Elige **Cloudflare**, **Pinggy** o **localhost.run** en **Configuración →
+  Internet**. Las tres opciones se pueden usar gratis sin crear una cuenta.
+- Si el proveedor falla o tarda 30 segundos, puedes seguir esperando o probar
+  otro servicio. El cambio requiere confirmación y solo se aplica a esa sesión.
+  Marca **No volver a mostrar** para ocultar el aviso. Puedes reactivarlo en
+  ajustes o usar **Cambiar proveedor** cuando lo necesites.
+- El enlace y el QR locales siguen funcionando al cambiar de proveedor. Cada
+  túnel usa un enlace público nuevo y sus propios permisos de visitante.
+- La app comprueba que la dirección HTTPS llega a tu sesión antes de permitir
+  copiar el enlace. El navegador puede recibir la página comprimida para
+  reducir la espera en conexiones lentas.
+
+[Comparar servicios y límites](go-app/README.md#elegir-el-proveedor-de-internet) · [Ver el aviso](docs/cambiar-proveedor.png) · [Pruebas](go-app/VALIDATION.md)
+
+---
+
+# File Transfer Easy 1.2.1
+
+- La comprobación de la dirección pública continúa en segundo plano mientras
+  Cloudflare publica el nombre. La ventana muestra la fase y el tiempo de
+  espera. Cuando hay red local, ya puedes copiar su enlace y ampliar el QR.
+- Elige **Internet** o **Red local** directamente en la pantalla de inicio.
+  Durante una sesión pública puedes alternar entre el QR de internet y el local.
+- En macOS puedes soltar archivos y carpetas sobre el icono de la barra de
+  menús hasta el borde superior de la pantalla. La ventana reaparece si estaba
+  oculta. El menú incluye acciones para compartir, copiar, cancelar y reintentar.
+- En Windows el instalador añade **Enviar a → File Transfer Easy** al Explorador.
+- Se corrige el cierre del puerto si el túnel falla justo al arrancar.
+
+[Guía de uso](go-app/README.md) · [Pruebas realizadas](go-app/VALIDATION.md)
+
+---
+
+# File Transfer Easy 1.2.0
+
+Versión de trabajo para Windows x64, macOS universal y Linux AMD64 y ARM64.
+
+- La ventana de inicio muestra el tipo de enlace, los permisos y la recepción
+  de archivos antes de compartir. Hay vistas clara y oscura, un QR ampliable y
+  un panel de actividad con el progreso de cada transferencia.
+- El modo **Solo red local** permite compartir en una subred IPv4 privada sin
+  iniciar Cloudflare. El enlace usa HTTP sin cifrado. Usa una red de confianza.
+- La página del navegador agrupa carpetas, ofrece búsqueda y permite revisar
+  los archivos seleccionados antes de enviarlos desde el móvil o el ordenador.
+- Se corrigen el arrastre de archivos a la ventana y un cierre inesperado
+  de macOS al recuperar la ventana. Los enlaces caducados dejan de mostrar el QR.
+- Se controlan los nombres duplicados al crear un ZIP, la interrupción de las
+  transferencias y los fallos al preparar un enlace de internet.
+- En Windows, el desinstalador conserva los archivos recibidos. En Linux se
+  corrige la instalación en rutas con espacios y caracteres especiales.
+
+[Guía de uso](go-app/README.md) · [Compilación y verificación](go-app/BUILDING.md)
+
+---
+
 # File Transfer Easy 1.1.0
 
 Publicada el 14 de noviembre de 2026.

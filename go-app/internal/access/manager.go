@@ -18,28 +18,37 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/provider"
 )
 
 type SettingsView struct {
-	Theme           string `json:"theme"`
-	UploadsEnabled  bool   `json:"uploadsEnabled"`
-	UploadDir       string `json:"uploadDir"`
-	MaxUploadMB     int64  `json:"maxUploadMB"`
-	RequireApproval bool   `json:"requireApproval"`
-	PagePasswordSet bool   `json:"pagePasswordSet"`
-	ErrorMessage    string `json:"errorMessage"`
-	PageTitle       string `json:"pageTitle"`
+	Provider           string `json:"provider"`
+	HideProviderPrompt bool   `json:"hideProviderPrompt"`
+	LocalOnly          bool   `json:"localOnly"`
+	Theme              string `json:"theme"`
+	UploadsEnabled     bool   `json:"uploadsEnabled"`
+	UploadDir          string `json:"uploadDir"`
+	MaxUploadMB        int64  `json:"maxUploadMB"`
+	RequireApproval    bool   `json:"requireApproval"`
+	PagePasswordSet    bool   `json:"pagePasswordSet"`
+	ErrorMessage       string `json:"errorMessage"`
+	PageTitle          string `json:"pageTitle"`
 }
 
 type SettingsPatch struct {
-	Theme           *string `json:"theme"`
-	UploadsEnabled  *bool   `json:"uploadsEnabled"`
-	UploadDir       *string `json:"uploadDir"`
-	MaxUploadMB     *int64  `json:"maxUploadMB"`
-	RequireApproval *bool   `json:"requireApproval"`
-	PagePassword    *string `json:"pagePassword"`
-	ErrorMessage    *string `json:"errorMessage"`
-	PageTitle       *string `json:"pageTitle"`
+	Provider           *string `json:"provider"`
+	HideProviderPrompt *bool   `json:"hideProviderPrompt"`
+	LocalOnly          *bool   `json:"localOnly"`
+	Theme              *string `json:"theme"`
+	UploadsEnabled     *bool   `json:"uploadsEnabled"`
+	UploadDir          *string `json:"uploadDir"`
+	MaxUploadMB        *int64  `json:"maxUploadMB"`
+	RequireApproval    *bool   `json:"requireApproval"`
+	PagePassword       *string `json:"pagePassword"`
+	ErrorMessage       *string `json:"errorMessage"`
+	PageTitle          *string `json:"pageTitle"`
 }
 
 type Visitor struct {
@@ -73,6 +82,7 @@ type diskState struct {
 }
 
 type session struct {
+	Link        string
 	IP          string
 	Expires     time.Time
 	PageGranted bool
@@ -106,7 +116,7 @@ func New(dataDir string, onChange func()) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{file: filepath.Join(abs, "access.json"), onChange: onChange,
-		settings:      SettingsView{Theme: "light", UploadDir: filepath.Join(abs, "Uploads"), MaxUploadMB: 1024, PageTitle: "Archivos compartidos"},
+		settings:      SettingsView{Provider: provider.Cloudflare, Theme: "light", UploadDir: filepath.Join(abs, "Uploads"), MaxUploadMB: 1024, PageTitle: "Archivos compartidos"},
 		itemPasswords: map[string]passwordHash{}, history: map[string]Visitor{}, sessions: map[string]*session{}, requests: map[string]Request{}, attempts: map[string]attemptWindow{}}
 	f, err := os.Open(m.file)
 	if errors.Is(err, os.ErrNotExist) {
@@ -116,7 +126,10 @@ func New(dataDir string, onChange func()) (*Manager, error) {
 		return m, fmt.Errorf("no se pudo leer la configuración: %w", err)
 	}
 	defer f.Close()
+	// Versions before 1.3 only offered Cloudflare. Preserve all other
+	// settings when opening a configuration that omits the new fields.
 	var saved diskState
+	saved.Settings.Provider = provider.Cloudflare
 	decoder := json.NewDecoder(io.LimitReader(f, 64<<20))
 	if err := decoder.Decode(&saved); err != nil {
 		return m, fmt.Errorf("configuración guardada no válida: %w", err)
@@ -155,6 +168,9 @@ func New(dataDir string, onChange func()) (*Manager, error) {
 }
 
 func validateSettings(s SettingsView) error {
+	if provider.Name(s.Provider) == "" {
+		return errors.New("elige un proveedor de internet disponible")
+	}
 	if s.Theme != "light" && s.Theme != "dark" {
 		return errors.New("el tema debe ser light o dark")
 	}
@@ -164,7 +180,7 @@ func validateSettings(s SettingsView) error {
 	if s.UploadDir == "" || !filepath.IsAbs(s.UploadDir) {
 		return errors.New("elige una carpeta de subidas absoluta")
 	}
-	if len(s.PageTitle) > 160 || strings.TrimSpace(s.PageTitle) == "" {
+	if utf8.RuneCountInString(s.PageTitle) > 160 || strings.TrimSpace(s.PageTitle) == "" {
 		return errors.New("el título debe tener entre 1 y 160 caracteres")
 	}
 	if len(s.ErrorMessage) > 1000 {
@@ -187,6 +203,15 @@ func (m *Manager) UpdateSettings(p SettingsPatch) error {
 	m.mu.Lock()
 	previous, oldHash := m.settings, m.pagePassword
 	next := previous
+	if p.Provider != nil {
+		next.Provider = *p.Provider
+	}
+	if p.HideProviderPrompt != nil {
+		next.HideProviderPrompt = *p.HideProviderPrompt
+	}
+	if p.LocalOnly != nil {
+		next.LocalOnly = *p.LocalOnly
+	}
 	if p.Theme != nil {
 		next.Theme = *p.Theme
 	}

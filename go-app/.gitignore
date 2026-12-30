@@ -3,3 +3,6 @@
 
 # Written by go-winres immediately before a Windows build, then removed
 rsrc_windows_*.syso
+
+# Finder metadata
+.DS_Store

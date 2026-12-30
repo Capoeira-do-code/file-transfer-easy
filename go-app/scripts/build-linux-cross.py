@@ -207,7 +207,13 @@ for arch, sysroot in sysroots.items():
     # Zig supplies glibc 2.36; --sysroot would prefix library paths twice.
     compiler = f'"{zig.as_posix()}" cc -target {triplet}.2.36'
     env = os.environ.copy()
+    # pkg-config passes the SDK's libc directories via -I. Mark both as
+    # system paths so Zig can use its own libc headers consistently while
+    # retaining the SDK's third-party headers (including X11).
+    include = (sysroot / "usr/include").as_posix()
+    cppflags = f'{env.get("CGO_CPPFLAGS", "")} -isystem "{include}" -isystem "{include}/{triplet}"'
     env.update(ARCH=arch, CC=compiler, CGO_ENABLED="1", GOOS="linux", GOARCH=arch,
+        CGO_CPPFLAGS=cppflags,
         PKG_CONFIG=pkg_config, PKG_CONFIG_DONT_DEFINE_PREFIX="1", PKG_CONFIG_SYSROOT_DIR=sysroot.as_posix(),
         PKG_CONFIG_LIBDIR=os.pathsep.join(f"{sysroot.as_posix()}/{directory}" for directory in
             (f"usr/lib/{triplet}/pkgconfig", "usr/lib/pkgconfig", "usr/share/pkgconfig")),

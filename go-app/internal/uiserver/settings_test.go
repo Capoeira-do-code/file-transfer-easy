@@ -13,7 +13,7 @@ import (
 
 func TestSettingsAndVisitorEndpointsRequireDesktopToken(t *testing.T) {
 	server, _, _ := newFixture(t)
-	for _, route := range []string{"/api/settings", "/api/settings/upload-folder", "/api/items/password", "/api/visitors/block", "/api/visitors/name", "/api/history/delete", "/api/requests/respond"} {
+	for _, route := range []string{"/api/share/switch", "/api/share/copy-local", "/api/settings", "/api/settings/upload-folder", "/api/items/password", "/api/visitors/block", "/api/visitors/name", "/api/history/delete", "/api/requests/respond"} {
 		if got := do(t, server, http.MethodPost, route, "{}", false).Code; got != http.StatusUnauthorized {
 			t.Errorf("POST %s without desktop token = %d", route, got)
 		}
@@ -32,7 +32,7 @@ func TestSettingsRejectsOversizedOrMultipleJSONDocuments(t *testing.T) {
 
 func TestSettingsAndPasswordsReachDesktopStateWithoutSecrets(t *testing.T) {
 	server, core, _ := newFixture(t)
-	response := do(t, server, http.MethodPost, "/api/settings", `{"theme":"dark","pagePassword":"test-page-secret","requireApproval":true,"errorMessage":"Contacta conmigo si no puedes entrar"}`, true)
+	response := do(t, server, http.MethodPost, "/api/settings", `{"theme":"dark","localOnly":true,"pagePassword":"test-page-secret","requireApproval":true,"errorMessage":"Contacta conmigo si no puedes entrar"}`, true)
 	if !strings.Contains(response.Body.String(), `"ok":true`) {
 		t.Fatal(response.Body.String())
 	}
@@ -54,7 +54,7 @@ func TestSettingsAndPasswordsReachDesktopStateWithoutSecrets(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
 	}
-	if state.Settings.Theme != "dark" || !state.Settings.PagePasswordSet || !state.Settings.RequireApproval || !state.Items[0].Protected {
+	if state.Settings.Theme != "dark" || !state.Settings.LocalOnly || !state.Settings.PagePasswordSet || !state.Settings.RequireApproval || !state.Items[0].Protected {
 		t.Fatalf("settings/protection not represented in state: %+v", state)
 	}
 	if strings.Contains(response.Body.String(), "test-page-secret") || strings.Contains(response.Body.String(), "test-file-secret") {
@@ -114,5 +114,19 @@ func TestUploadDirectoryPickerDoesNotChangeSettingsUntilSaved(t *testing.T) {
 	}
 	if core.Access.Settings().UploadDir != before {
 		t.Fatal("picker saved an unapplied setting")
+	}
+}
+
+func TestServiceChoiceUsesAuthorizedPreferencesAndActiveAttempts(t *testing.T) {
+	server, core, _ := newFixture(t)
+	settings := do(t, server, http.MethodPost, "/api/settings", `{"provider":"pinggy","hideProviderPrompt":true}`, true)
+	if !strings.Contains(settings.Body.String(), `"ok":true`) || !core.Snapshot().Settings.HideProviderPrompt || core.Snapshot().Settings.Provider != "pinggy" {
+		t.Fatal(settings.Body.String())
+	}
+	for _, payload := range []string{`{"provider":"localhost.run","attempt":"no-session"}`, `{}`, `{"provider":"cloudflare","attempt":"abc"}{}`} {
+		body := do(t, server, http.MethodPost, "/api/share/switch", payload, true).Body.String()
+		if !strings.Contains(body, `"ok":false`) || core.Status() != app.StatusIdle || core.Snapshot().Settings.Provider != "pinggy" {
+			t.Fatal(body)
+		}
 	}
 }

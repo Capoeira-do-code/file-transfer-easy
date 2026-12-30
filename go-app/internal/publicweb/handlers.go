@@ -2,13 +2,14 @@ package publicweb
 
 import (
 	"archive/zip"
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"io"
 	"io/fs"
 	"mime"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -44,7 +45,7 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 	body := strings.ReplaceAll(string(page), `"__FTE_BASE__"`, strconv.Quote("/s/"+s.token))
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(body))
+	writePageAsset(w, r, []byte(body))
 }
 
 // expiredPage answers a stale link with a minimal self-contained page, since
@@ -79,6 +80,27 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", contentType)
+	writePageAsset(w, r, data)
+}
+
+// The free tunnels can have very little bandwidth. Compress only the
+// application bundle, never a download, range response or visitor input.
+func writePageAsset(w http.ResponseWriter, r *http.Request, data []byte) {
+	w.Header().Add("Vary", "Accept-Encoding")
+	if len(data) > 1024 {
+		for _, encoding := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+			if strings.EqualFold(strings.TrimSpace(encoding), "gzip") {
+				var compressed bytes.Buffer
+				gz := gzip.NewWriter(&compressed)
+				_, _ = gz.Write(data)
+				_ = gz.Close()
+				data = compressed.Bytes()
+				w.Header().Set("Content-Encoding", "gzip")
+				break
+			}
+		}
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.Write(data)
 }
 
@@ -107,6 +129,8 @@ type manifestFile struct {
 	Size           int64  `json:"size"`
 	SizeText       string `json:"sizeText"`
 	Folder         string `json:"folder"`
+	FolderID       string `json:"folderId"`
+	RelativePath   string `json:"relativePath"`
 	ModifiedText   string `json:"modifiedText"`
 }
 
@@ -167,6 +191,12 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 	var total int64
 	for _, entry := range entries {
 		owner, name, kind, protected, allowed := s.effectiveProtection(r, entry)
+		// The folder for display and the owner of the effective password
+		// can differ (a protected file inside an unprotected folder).
+		var folderID string
+		if entry.Folder != "" {
+			folderID = entry.OwnerID
+		}
 		payload.Files = append(payload.Files, manifestFile{
 			OwnerID: owner, ProtectionName: name, ProtectionKind: kind, Protected: protected, Locked: !allowed,
 			ID:           entry.ID,
@@ -175,6 +205,8 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 			Size:         entry.Size,
 			SizeText:     format.Bytes(entry.Size),
 			Folder:       entry.Folder,
+			FolderID:     folderID,
+			RelativePath: entry.RelativePath(),
 			ModifiedText: format.Date(entry.ModTime),
 		})
 		total += entry.Size
@@ -217,7 +249,7 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "locked": true, "error": "Introduce la contraseña de este archivo o carpeta"})
 		return
 	}
-	file, err := os.Open(entry.Path)
+	file, info, err := openRegular(entry.Path)
 	if err != nil {
 		code, message := fileError(err)
 		writeJSON(w, code, map[string]any{"ok": false, "error": message})
@@ -225,22 +257,15 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	info, err := file.Stat()
-	if err != nil {
-		http.Error(w, "No se pudo leer el archivo", http.StatusInternalServerError)
-		return
-	}
-	if !info.Mode().IsRegular() {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "Este elemento ya no es un archivo descargable"})
-		return
-	}
-
 	ip := clientIP(r)
 	s.tracker.Seen(ip, r.Header.Get("User-Agent"))
 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
 	w.Header().Set("Content-Disposition", contentDisposition(entry.Name))
+	if r.Method == http.MethodHead {
+		return
+	}
 
 	transfer := s.tracker.StartTransfer("file", entry.Name, ip, info.Size())
 	status := s.streamEntry(w, file, transfer, r, entry)
@@ -287,50 +312,50 @@ func (s *Server) handleZip(w http.ResponseWriter, r *http.Request) {
 	name := "file-transfer-easy.zip"
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", contentDisposition(name))
+	if r.Method == http.MethodHead {
+		return
+	}
 
 	transfer := s.tracker.StartTransfer("zip", name, ip, total)
 	status := s.streamZip(w, entries, transfer, r)
 	s.tracker.FinishTransfer(transfer, status)
-	if status == "done" {
-		s.downloaded(ip, total)
+	if status != "done" {
+		// ZIP responses have no Content-Length. Terminate the HTTP stream so
+		// a browser won't save an incomplete archive as a successful download.
+		panic(http.ErrAbortHandler)
 	}
+	s.downloaded(ip, total)
 }
 
-// stream copies a file to the client, reporting progress and honouring both
-// cancellation from the host and the client hanging up.
-func (s *Server) stream(w http.ResponseWriter, src io.Reader, transfer *activity.Transfer, r *http.Request) string {
-	return s.streamEntry(w, src, transfer, r, core.Entry{})
-}
 func (s *Server) streamEntry(w http.ResponseWriter, src io.Reader, transfer *activity.Transfer, r *http.Request, entry core.Entry) string {
-	flusher, _ := w.(http.Flusher)
-	buffer := make([]byte, copyBuffer)
+	return s.copyEntry(w, src, transfer, r, entry, make([]byte, copyBuffer), 0, transfer.Total)
+}
+
+// Use the same accounting and revocation checks for direct files and ZIPs.
+// The expected length is the advertised file size, not the compressed size.
+func (s *Server) copyEntry(dst io.Writer, src io.Reader, transfer *activity.Transfer, r *http.Request, entry core.Entry, buffer []byte, offset, expected int64) string {
+	flusher, _ := dst.(http.Flusher)
 	var sent int64
-
 	for {
-		if !s.transferAllowed(r) || (entry.ID != "" && !s.itemAllowed(r, entry)) {
+		if !s.canStream(r, transfer, entry) {
 			return "cancelled"
 		}
-		select {
-		case <-transfer.Cancelled():
-			return "cancelled"
-		case <-r.Context().Done():
-			return "cancelled"
-		default:
+		n, readErr := src.Read(buffer)
+		if sent+int64(n) > expected {
+			return "error"
 		}
-
-		read, readErr := src.Read(buffer)
-		if read > 0 {
-			written, writeErr := w.Write(buffer[:read])
+		if n > 0 {
+			written, writeErr := dst.Write(buffer[:n])
 			sent += int64(written)
-			s.tracker.Progress(transfer, sent)
-			if writeErr != nil {
+			s.tracker.Progress(transfer, offset+sent)
+			if writeErr != nil || written != n {
 				return "error"
 			}
 			if flusher != nil {
 				flusher.Flush()
 			}
 		}
-		if errors.Is(readErr, io.EOF) {
+		if errors.Is(readErr, io.EOF) && sent == expected {
 			return "done"
 		}
 		if readErr != nil {
@@ -339,107 +364,53 @@ func (s *Server) streamEntry(w http.ResponseWriter, src io.Reader, transfer *act
 	}
 }
 
-// streamZip builds the archive straight onto the wire, so nothing is buffered
-// to disk and the download starts immediately.
+func (s *Server) canStream(r *http.Request, transfer *activity.Transfer, entry core.Entry) bool {
+	select {
+	case <-transfer.Cancelled():
+		return false
+	case <-r.Context().Done():
+		return false
+	default:
+		return s.transferAllowed(r) && s.itemAllowed(r, entry)
+	}
+}
+
+// Stream the ZIP straight onto the wire. Write the central directory only
+// after every selected file has been read in full.
 func (s *Server) streamZip(w http.ResponseWriter, entries []core.Entry, transfer *activity.Transfer, r *http.Request) string {
 	archive := zip.NewWriter(w)
 	buffer := make([]byte, copyBuffer)
-	var read int64
-	status := "done"
-
-	used := make(map[string]int, len(entries))
-
-entries:
+	names := newArchiveNames()
+	var offset int64
 	for _, entry := range entries {
-		if !s.transferAllowed(r) || !s.itemAllowed(r, entry) {
-			status = "cancelled"
-			break entries
+		if !s.canStream(r, transfer, entry) {
+			return "cancelled"
 		}
-		select {
-		case <-transfer.Cancelled():
-			status = "cancelled"
-			break entries
-		case <-r.Context().Done():
-			status = "cancelled"
-			break entries
-		default:
-		}
-
-		file, err := os.Open(entry.Path)
+		file, info, err := openRegular(entry.Path)
 		if err != nil {
-			// A file that vanished mid-archive should not kill the download.
-			continue
+			return "error"
 		}
-
 		header := &zip.FileHeader{
-			Name:     uniqueName(used, entry.ZipPath),
+			Name:     names.pathFor(entry),
 			Method:   zip.Deflate,
-			Modified: entry.ModTime,
+			Modified: info.ModTime(),
 		}
 		writer, err := archive.CreateHeader(header)
 		if err != nil {
 			file.Close()
-			status = "error"
-			break
+			return "error"
 		}
-
-		for {
-			if !s.transferAllowed(r) || !s.itemAllowed(r, entry) {
-				file.Close()
-				status = "cancelled"
-				break entries
-			}
-			select {
-			case <-transfer.Cancelled():
-				file.Close()
-				status = "cancelled"
-				break entries
-			case <-r.Context().Done():
-				file.Close()
-				status = "cancelled"
-				break entries
-			default:
-			}
-
-			n, readErr := file.Read(buffer)
-			if n > 0 {
-				if _, writeErr := writer.Write(buffer[:n]); writeErr != nil {
-					file.Close()
-					status = "error"
-					break entries
-				}
-				read += int64(n)
-				s.tracker.Progress(transfer, read)
-			}
-			if errors.Is(readErr, io.EOF) {
-				break
-			}
-			if readErr != nil {
-				file.Close()
-				status = "error"
-				break entries
-			}
-		}
+		status := s.copyEntry(writer, file, transfer, r, entry, buffer, offset, entry.Size)
 		file.Close()
+		if status != "done" {
+			return status
+		}
+		offset += entry.Size
 	}
-
-	if err := archive.Close(); err != nil && status == "done" {
-		status = "error"
+	if err := archive.Close(); err != nil {
+		return "error"
 	}
-	return status
-}
-
-// uniqueName keeps two files with the same path inside the archive from
-// colliding, which zip readers handle badly.
-func uniqueName(used map[string]int, name string) string {
-	count := used[name]
-	used[name] = count + 1
-	if count == 0 {
-		return name
-	}
-
-	ext := path.Ext(name)
-	return strings.TrimSuffix(name, ext) + " (" + strconv.Itoa(count+1) + ")" + ext
+	return "done"
 }
 
 // contentDisposition builds a header that survives non-ASCII filenames on every

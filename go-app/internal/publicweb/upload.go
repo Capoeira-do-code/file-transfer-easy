@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/activity"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/core"
 )
 
 type receivedFile struct {
@@ -83,21 +85,13 @@ func safeUploadName(name string) bool {
 			return false
 		}
 	}
-	base := strings.ToUpper(strings.SplitN(name, ".", 2)[0])
-	switch base {
-	case "CON", "PRN", "AUX", "NUL":
-		return false
-	}
-	if len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '1' && base[3] <= '9' {
-		return false
-	}
-	return true
+	return !reservedDeviceName(name)
 }
 
 // Reject symbolic-link components before creating a directory, then pin the
 // directory with os.Root so concurrent path changes cannot escape confinement.
 func openUploadRoot(dir string) (*os.Root, error) {
-	dir = filepath.Clean(dir)
+	dir = core.SystemPath(dir)
 	if !filepath.IsAbs(dir) {
 		return nil, errors.New("carpeta de subidas no válida")
 	}
@@ -126,11 +120,19 @@ func openUploadRoot(dir string) (*os.Root, error) {
 	return os.OpenRoot(dir)
 }
 
-func (s *Server) uploadAllowed(r *http.Request, dir string, received int64) bool {
-	code, _ := s.uploadProblem(r, dir, received)
-	return code == 0
-}
-func (s *Server) uploadProblem(r *http.Request, dir string, received int64) (int, string) {
+func (s *Server) uploadProblem(r *http.Request, files []receivedFile, dir string, received int64) (int, string) {
+	// All parts are committed together. Even a file whose temporary copy
+	// has finished is still cancellable until that commit.
+	for i := range files {
+		select {
+		case <-files[i].transfer.Cancelled():
+			return http.StatusForbidden, "El propietario ha cancelado la subida"
+		default:
+		}
+	}
+	if r.Context().Err() != nil {
+		return http.StatusBadRequest, "La conexión se interrumpió antes de completar el envío"
+	}
 	settings := s.publicSettings()
 	if !settings.UploadsEnabled {
 		return http.StatusForbidden, "El propietario ha desactivado las subidas"
@@ -199,6 +201,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	var total int64
+	buffer := make([]byte, copyBuffer)
+	done := make(chan struct{})
+	defer close(done)
+	closeBody := sync.OnceFunc(func() { r.Body.Close() })
+	check := func(size int64) (int, string) {
+		return s.uploadProblem(r, files, settings.UploadDir, size)
+	}
 	parts := 0
 	fail := func(code int, message string) { writeJSON(w, code, map[string]any{"ok": false, "error": message}) }
 	for {
@@ -243,8 +252,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusBadRequest, "Nombre de archivo no válido o demasiados archivos")
 			return
 		}
-		if !s.uploadAllowed(r, settings.UploadDir, total) {
-			code, message := s.uploadProblem(r, settings.UploadDir, total)
+		if code, message := check(total); code != 0 {
 			fail(code, message)
 			return
 		}
@@ -277,39 +285,23 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		files[index].transfer = transfer
 		status := "done"
 		failureCode, failureMessage := http.StatusInternalServerError, "No se pudo guardar el archivo en la carpeta de destino"
-		buffer := make([]byte, copyBuffer)
-		done := make(chan struct{})
 		go func(t *activity.Transfer) {
 			select {
 			case <-t.Cancelled():
-				r.Body.Close()
+				closeBody()
 			case <-r.Context().Done():
-				r.Body.Close()
+				closeBody()
 			case <-done:
 			}
 		}(transfer)
 		for {
-			if !s.uploadAllowed(r, settings.UploadDir, total) {
-				failureCode, failureMessage = s.uploadProblem(r, settings.UploadDir, total)
-				status = "cancelled"
-				break
-			}
-			select {
-			case <-transfer.Cancelled():
-				status = "cancelled"
-				failureCode, failureMessage = http.StatusForbidden, "El propietario ha cancelado la subida"
-			default:
-			}
-			if status != "done" {
-				break
-			}
 			n, readErr := part.Read(buffer)
+			if code, message := check(total + int64(n)); code != 0 {
+				failureCode, failureMessage = code, message
+				status = "cancelled"
+				break
+			}
 			if n > 0 {
-				if !s.uploadAllowed(r, settings.UploadDir, total+int64(n)) {
-					failureCode, failureMessage = s.uploadProblem(r, settings.UploadDir, total+int64(n))
-					status = "cancelled"
-					break
-				}
 				written, writeErr := out.Write(buffer[:n])
 				total += int64(written)
 				files[index].Size += int64(written)
@@ -332,7 +324,6 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
-		close(done)
 		if status == "done" {
 			if err = out.Sync(); err != nil {
 				status = "error"
@@ -353,8 +344,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "Selecciona al menos un archivo")
 		return
 	}
-	if !s.uploadAllowed(r, settings.UploadDir, total) {
-		code, message := s.uploadProblem(r, settings.UploadDir, total)
+	if code, message := check(total); code != 0 {
 		fail(code, message)
 		return
 	}
@@ -364,8 +354,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		for number := 0; number < 1000; number++ {
 			candidate := name
 			if number > 0 {
-				ext := filepath.Ext(name)
-				candidate = strings.TrimSuffix(name, ext) + fmt.Sprintf(" (%d)", number+1) + ext
+				candidate = numberedName(name, number+1, false)
 			}
 			release := s.store.ExcludePath(filepath.Join(settings.UploadDir, candidate))
 			err = commitUploadFile(root, files[i].temporary, candidate)
@@ -389,8 +378,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !s.uploadAllowed(r, settings.UploadDir, total) {
-		code, message := s.uploadProblem(r, settings.UploadDir, total)
+	if code, message := check(total); code != 0 {
 		fail(code, message)
 		return
 	}
@@ -402,7 +390,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	committed = true
 	for _, file := range files {
-		s.tracker.FinishTransfer(file.transfer, "done")
+		s.tracker.FinishUpload(file.transfer, file.Name)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "files": files})
 }

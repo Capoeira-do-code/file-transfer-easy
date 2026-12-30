@@ -45,23 +45,30 @@ func buildNativeTray(wails *application.App, core *app.App, desktop *desktopBrid
 	nativeTrayAction = func(action int) {
 		var err error
 		switch action {
-		case 1:
+		case C.FTEOpenWindow:
 			desktop.ShowWindow()
-		case 2:
+		case C.FTEOpenLink:
 			err = core.OpenPublicPage()
-		case 3:
+		case C.FTECopyLink:
 			err = core.CopyLink()
-		case 4:
+		case C.FTECopyLocal:
+			err = core.CopyLocalLink()
+		case C.FTEStart:
+			err = core.BeginShare()
+		case C.FTEAddFiles:
 			desktop.ShowWindow()
 			err = core.AddFilesDialog()
-		case 5:
+		case C.FTEAddFolder:
 			desktop.ShowWindow()
 			err = core.AddFolderDialog()
-		case 6:
+		case C.FTEStop:
 			err = core.StopShare()
-		case 7:
+		case C.FTEQuit:
 			core.Close()
 			wails.Quit()
+		}
+		if action == C.FTECopyLink || action == C.FTECopyLocal {
+			application.InvokeAsync(func() { C.fteTrayCopyFeedback(C.bool(err == nil)) })
 		}
 		if err != nil {
 			core.Tracker.Logf("warn", "%s", err.Error())
@@ -70,13 +77,37 @@ func buildNativeTray(wails *application.App, core *app.App, desktop *desktopBrid
 	application.InvokeSync(func() {
 		C.fteTrayCreate(unsafe.Pointer(&data[0]), C.size_t(len(data)))
 	})
+	// Transfer progress can change at every broadcast without changing
+	// the menu. Avoid invalidating AppKit's tooltip while the user hovers.
+	var previous app.Summary
 	desktop.adoptTray(&trayHandles{refreshNative: func(summary app.Summary) {
+		if previous == summary {
+			return
+		}
+		previous = summary
 		content, activity := C.CString(summary.ContentLine()), C.CString(summary.ActivityLine())
 		defer C.free(unsafe.Pointer(content))
 		defer C.free(unsafe.Pointer(activity))
-		live := summary.Status == app.StatusLive && summary.URL != ""
-		C.fteTrayUpdate(content, activity, C.bool(live), C.bool(live || summary.LANURL != ""),
-			C.bool(summary.Status != app.StatusIdle && summary.Status != app.StatusStopped))
+		var flags C.int
+		if summary.Status == app.StatusLive && summary.URL != "" {
+			flags |= C.FTETrayLive
+		}
+		if summary.CanCopyLocal() {
+			flags |= C.FTETrayCopyLocal
+		}
+		if summary.CanStart() {
+			flags |= C.FTETrayStart
+		}
+		if summary.CanStop() {
+			flags |= C.FTETrayStop
+		}
+		if summary.IsPreparing() {
+			flags |= C.FTETrayPreparing
+		}
+		if summary.Status == app.StatusError {
+			flags |= C.FTETrayError
+		}
+		C.fteTrayUpdate(content, activity, flags)
 	}})
 	core.MarkDirty()
 	return true
