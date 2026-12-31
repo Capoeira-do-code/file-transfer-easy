@@ -22,7 +22,7 @@ Simula una publicación lenta de Cloudflare y un cambio manual a Pinggy sin
 abrir túneles externos. También comprueba que se conserva el QR local.
 Después compila y comprueba los siete paquetes y crea
 `dist/FileTransferEasy-<versión>-SHA256SUMS.txt`. Puedes volver a verificarlos
-desde `dist/` con `shasum -a 256 -c FileTransferEasy-1.3.1-SHA256SUMS.txt`,
+desde `dist/` con `shasum -a 256 -c FileTransferEasy-1.3.2-SHA256SUMS.txt`,
 ajustando el número de versión.
 
 El proceso reemplaza `dist/File Transfer Easy.app` y los artefactos de la
@@ -83,9 +83,15 @@ dependencias, permisos, lanzadores y sumas SHA-256. Las pruebas de arranque
 se ejecutan en los sistemas de destino mediante el workflow de compilación.
 
 El workflow `.github/workflows/build.yml` construye los tres sistemas. Su
-ejecución manual acepta una versión y produce artefactos conservados 14 días.
-Sólo un tag `v*` activa la publicación de una release; una compilación manual
-no publica. macOS usa el runner `macos-15`; `macos-14` ya no está disponible.
+ejecución manual acepta una versión y conserva los artefactos durante 14 días
+sin publicar. El trabajo para macOS usa el runner `macos-15`.
+
+Para una release, añade a `RELEASE_NOTES.md` un apartado con el encabezado
+`# File Transfer Easy X.Y.Z` y una línea `---` al final. Usa enlaces absolutos
+para las imágenes y descargas de GitHub. Al enviar la etiqueta `vX.Y.Z`, el
+workflow espera a que pasen las pruebas y compilaciones de las tres plataformas,
+verifica las siete sumas SHA-256 y publica los paquetes con el manifiesto y
+las notas de esa versión.
 
 Para preparar una copia exacta del código local, incluidos cambios sin commit:
 
@@ -109,7 +115,7 @@ nativas de macOS, DMG universal y checksum, sin jobs de publicación ni builds
 repetidos de Windows/Linux.
 
 ```text
-python scripts/macos-ci.py prepare --source dist/FileTransferEasy-1.3.1-source.zip --directory dist/macos-ci-1.3.1
+python scripts/macos-ci.py prepare --source dist/FileTransferEasy-1.3.2-source.zip --directory dist/macos-ci-1.3.2
 ```
 
 Tras elegir y autorizar el destino, `submit` puede crear un repositorio privado
@@ -118,14 +124,14 @@ ruta debe indicarse explícitamente; no se toca `main` en modo público. La
 autenticación usa Git Credential Manager en memoria y no guarda tokens.
 
 ```text
-python scripts/macos-ci.py submit --directory dist/macos-ci-1.3.1 --mode private --repository USUARIO/REPOSITORIO-PRIVADO-NUEVO --branch main
-python scripts/macos-ci.py status --directory dist/macos-ci-1.3.1
-python scripts/macos-ci.py download --directory dist/macos-ci-1.3.1 --output dist
+python scripts/macos-ci.py submit --directory dist/macos-ci-1.3.2 --mode private --repository USUARIO/REPOSITORIO-PRIVADO-NUEVO --branch main
+python scripts/macos-ci.py status --directory dist/macos-ci-1.3.2
+python scripts/macos-ci.py download --directory dist/macos-ci-1.3.2 --output dist
 ```
 
 Para la rama pública autorizada, el envío se realiza con
 `--mode public-branch --repository Capoeira-do-code/file-transfer-easy
---branch build/1.3.1-macos-...`. Una nueva carpeta preparada puede actualizar
+--branch build/1.3.2-macos-...`. Una nueva carpeta preparada puede actualizar
 esa misma rama con `--update-branch`: sólo permite avanzar su historial, sin
 force push. `cancel` detiene únicamente la corrida del snapshot indicado cuando
 otra corrección lo deja obsoleto.

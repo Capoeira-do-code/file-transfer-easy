@@ -224,37 +224,44 @@ jobs:
 
   release:
     name: Publicar la release
-    needs: [macos, windows, linux]
+    needs: [test, macos, windows, linux]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          merge-multiple: true
+
+      - name: Comprobar los siete paquetes y preparar las notas
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          awk -v heading="# File Transfer Easy $VERSION" '
+            $0 == heading { section = 1; next }
+            section && /^---$/ { exit }
+            section { print }
+          ' RELEASE_NOTES.md > release.md
+          grep -q '[^[:space:]]' release.md
+
+          cd artifacts
+          prefix="FileTransferEasy-$VERSION"
+          packages=("$prefix.dmg" "$prefix-windows-amd64.exe" "FileTransferEasy-Setup-$VERSION.exe"
+                    "$prefix-linux-"{amd64,arm64}.{deb,tar.gz})
+          for package in "${packages[@]}"; do
+            tr -d '\r' < "$package.sha256" | diff - <(sha256sum "$package")
+          done
+          sha256sum "${packages[@]}" > "$prefix-SHA256SUMS.txt"
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*
-          generate_release_notes: true
-          body: |
-            ## Instalación
-
-            **macOS** — abre el `.dmg` y arrastra la app a Aplicaciones. La
-            entrega usa firma ad hoc y Gatekeeper puede bloquearla en otros equipos.
-            La distribución pública requiere Developer ID y notarización.
-
-            **Windows** — usa el instalador, o el `.exe` portable si prefieres
-            no instalar nada. Necesita el runtime de WebView2, que ya viene con
-            Windows 11 y con Windows 10 actualizado.
-
-            **Linux** — en Debian 12 o Ubuntu 24.04 y posteriores, instala el
-            `.deb` de tu arquitectura con `sudo apt install ./archivo.deb`.
-            El `.tar.gz` incluye un instalador por usuario. Requiere GTK3 y
-            WebKitGTK 4.1; la bandeja depende del entorno de escritorio.
-
-            En Configuración → Internet puedes elegir Cloudflare, Pinggy o localhost.run.
-            Cloudflare descarga `cloudflared` si hace falta. Para
-            compartir por HTTP en una red de confianza sin abrir un túnel,
-            elige «Solo red local» antes de añadir los archivos.
+          name: File Transfer Easy ${{ env.VERSION }}
+          body_path: release.md
+          files: artifacts/*
+          fail_on_unmatched_files: true

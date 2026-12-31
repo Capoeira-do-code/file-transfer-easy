@@ -1,4 +1,4 @@
-# File Transfer Easy 1.3.1
+# File Transfer Easy 1.3.2
 
 Comparte y recibe archivos desde Windows, macOS o Linux. Quien recibe el enlace
 solo necesita un navegador. Los archivos se leen desde tu equipo a medida que

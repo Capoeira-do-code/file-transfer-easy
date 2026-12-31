@@ -1,3 +1,39 @@
+# File Transfer Easy 1.3.2
+
+**This update fixes Linux installation on AMD64 and ARM64.** If the 1.3.1 DEB failed while unpacking `README.txt`, install the matching 1.3.2 package below. The package now creates each directory before installing its files.
+
+## Downloads
+
+| Platform | Download |
+| --- | --- |
+| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-Setup-1.3.2.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-windows-amd64.exe) |
+| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.tar.gz) |
+
+[SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-SHA256SUMS.txt) · [Quick start](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.2/README.md#share-in-three-steps) · [Guía en español](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.2/README.es.md) · [Changes since 1.3.1](https://github.com/Capoeira-do-code/file-transfer-easy/compare/v1.3.1...v1.3.2)
+
+## What changed
+
+- **Linux** packages now include parent directories. The local verifier checks the archive order, and GitHub Actions installs the DEBs on both architectures.
+- **Windows** tests now keep the recipient window visible while checking theme changes and file transfers in WebView2. This changes the test setup only.
+- **Documentation** now opens in English, with a Spanish version available from the top of the README.
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.2/docs/sesion.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.2/docs/sesion.png" width="74%" alt="Shared files, a QR code and transfer progress on the desktop"></a>
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.2/docs/recibir.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.2/docs/recibir.png" width="22.6%" alt="Downloads and uploads in a mobile browser"></a>
+</p>
+
+## Installation
+
+Quit the previous version from the system tray or menu bar before updating.
+
+- **Windows x64** · Run the installer or open the portable EXE. Both require WebView2 and are unsigned.
+- **macOS 13 or later** · Open the DMG and drag the app into Applications. The app has an ad hoc signature and is not notarized by Apple. Gatekeeper may block it.
+- **Linux** · Install your DEB with APT or extract the TAR.GZ and run `./install.sh`. Both require GTK 3 and WebKitGTK 4.1.
+
+---
+
 # File Transfer Easy 1.3.1
 
 Comparte una carpeta con un enlace o un QR y recibe archivos desde el navegador del móvil. En la **versión 1.3.1** puedes usar tu red local o elegir entre tres proveedores de internet. El icono del Dock también conserva el tamaño de las aplicaciones de macOS al arrancar.

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="README.md" lang="en">English</a> ·
-  <a href="#descargas">Descargar 1.3.1</a> ·
+  <a href="#descargas">Descargar 1.3.2</a> ·
   <a href="go-app/README.md">Guía de uso</a> ·
   <a href="RELEASE_NOTES.md">Novedades</a> ·
   <a href="go-app/BUILDING.md">Compilación</a>
@@ -21,14 +21,12 @@
 
 | Sistema | Descarga |
 | --- | --- |
-| **Windows x64** | [Instalador EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-Setup-1.3.1.exe) · [EXE portable](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-windows-amd64.exe) |
-| **macOS 13 o posterior** | [DMG universal · Apple Silicon e Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1.dmg) |
-| **Linux x64** (AMD64) | [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-amd64.tar.gz) |
-| **Linux ARM64** | [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-arm64.tar.gz) |
+| **Windows x64** | [Instalador EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-Setup-1.3.2.exe) · [EXE portable](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-windows-amd64.exe) |
+| **macOS 13 o posterior** | [DMG universal · Apple Silicon e Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.tar.gz) |
 
-[Versión 1.3.1 en GitHub](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.1) · [Sumas SHA-256](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-SHA256SUMS.txt) · [Instalación en macOS](go-app/MACOS_RELEASE.md) · [Instalación en Linux](go-app/LINUX_RELEASE.md)
-
-**Linux** · Los paquetes DEB de la 1.3.1 fallan al instalarse en un sistema limpio. Extrae el TAR.GZ y ejecuta `./install.sh`.
+[Versión 1.3.2 en GitHub](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.2) · [Sumas SHA-256](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-SHA256SUMS.txt) · [Instalación en macOS](go-app/MACOS_RELEASE.md) · [Instalación en Linux](go-app/LINUX_RELEASE.md)
 
 Si vas a actualizar, pulsa **Salir** en la bandeja del sistema o en la barra de menús antes de abrir la nueva versión. Windows necesita WebView2. Los EXE se distribuyen sin firma y el DMG lleva firma ad hoc, sin notarización de Apple. El sistema puede mostrar un aviso o bloquear la apertura.
 

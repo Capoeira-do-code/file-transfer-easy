@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#downloads">Download 1.3.1</a> ·
+  <a href="#downloads">Download 1.3.2</a> ·
   <a href="#share-in-three-steps">Quick start</a> ·
   <a href="RELEASE_NOTES.md">Release notes</a> ·
   <a href="#development">Build from source</a> ·
@@ -21,18 +21,18 @@
 
 | Platform | Download |
 | --- | --- |
-| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-Setup-1.3.1.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-windows-amd64.exe) |
-| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1.dmg) |
-| **Linux x64** (AMD64) | [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-amd64.tar.gz) |
-| **Linux ARM64** | [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-linux-arm64.tar.gz) |
+| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-Setup-1.3.2.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-windows-amd64.exe) |
+| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.tar.gz) |
 
-[All release files](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.1) · [SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.1/FileTransferEasy-1.3.1-SHA256SUMS.txt)
+[All release files](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.2) · [SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-SHA256SUMS.txt)
 
 **Upgrading?** Quit the previous version from the system tray or menu bar before opening the new one.
 
 - **Windows** requires WebView2. Both executables are unsigned.
 - **macOS** users can drag the app from the DMG into Applications. The app has an ad hoc signature and is not notarized by Apple, so Gatekeeper may block it.
-- **Linux** users should extract the TAR.GZ and run `./install.sh` for a per-user installation. The 1.3.1 DEBs fail to install on a clean system. The app requires GTK 3 and WebKitGTK 4.1.
+- **Linux** users can install the DEB with APT or extract the TAR.GZ and run `./install.sh` for a per-user installation. Both require GTK 3 and WebKitGTK 4.1.
 
 ## Share in three steps
 

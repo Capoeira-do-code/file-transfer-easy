@@ -1,5 +1,25 @@
 # Validación
 
+## Versión 1.3.2
+
+La [comprobación de los cambios en GitHub Actions](https://github.com/Capoeira-do-code/file-transfer-easy/actions/runs/52930696820)
+instaló el DEB y arrancó la aplicación con GTK y WebKit tanto en AMD64 como en
+ARM64. Pasaron la apertura de un archivo, la incorporación de una carpeta desde
+una segunda instancia, la cancelación y el instalador por usuario. El verificador
+local también comprueba que los directorios aparezcan antes que sus archivos
+en el DEB. La versión 1.3.1 omitía esos directorios y fallaba al instalarse con
+`dpkg` en un sistema limpio.
+
+En Windows se ejecutaron las pruebas de WebView2 con la ventana de recepción
+visible. Se comprobaron la sincronización del tema, los permisos, las descargas,
+las subidas y el contenido del instalador NSIS.
+
+En macOS Apple Silicon se ejecutaron las pruebas de Go con `-race`, las de
+JavaScriptCore, las de arrastre y las de recepción en Chrome. Se montó el DMG
+local y se comprobaron la firma ad hoc y las arquitecturas arm64 y x86_64.
+Las sumas de los siete paquetes se verifican de nuevo antes de publicar.
+
+
 ## Versión 1.3.1 · 30 de diciembre de 2026
 
 La compilación local en macOS Apple Silicon pasó `go vet`, las pruebas con
