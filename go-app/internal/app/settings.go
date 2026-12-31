@@ -72,10 +72,13 @@ func (a *App) PickUploadFolder() (string, error) {
 	return a.native.PickFolder()
 }
 
-// Bring a hidden desktop window forward once for each new access request.
+// Fall back to the main window on hosts without actionable tray notifications.
 // The actual decision remains with the host through the request controls.
 func (a *App) notifyAccessRequests(requests []access.Request) {
 	if a.native == nil {
+		return
+	}
+	if tray, ok := a.native.(interface{ HandlesAccessRequests() bool }); ok && tray.HandlesAccessRequests() {
 		return
 	}
 	show := false

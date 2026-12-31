@@ -18,12 +18,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/i18n"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/provider"
 )
 
 type SettingsView struct {
+	Language           string `json:"language"`
 	Provider           string `json:"provider"`
 	HideProviderPrompt bool   `json:"hideProviderPrompt"`
 	LocalOnly          bool   `json:"localOnly"`
@@ -38,6 +41,7 @@ type SettingsView struct {
 }
 
 type SettingsPatch struct {
+	Language           *string `json:"language"`
 	Provider           *string `json:"provider"`
 	HideProviderPrompt *bool   `json:"hideProviderPrompt"`
 	LocalOnly          *bool   `json:"localOnly"`
@@ -52,16 +56,18 @@ type SettingsPatch struct {
 }
 
 type Visitor struct {
-	ID        string    `json:"id"`
-	IP        string    `json:"ip"`
-	Name      string    `json:"name"`
-	Label     string    `json:"label"`
-	FirstSeen time.Time `json:"firstSeen"`
-	LastSeen  time.Time `json:"lastSeen"`
-	Visits    int       `json:"visits"`
-	Downloads int       `json:"downloads"`
-	Bytes     int64     `json:"bytes"`
-	Blocked   bool      `json:"blocked"`
+	// Unmarked aliases (including old history files) belong to the host.
+	VisitorNamed bool      `json:"visitorNamed,omitempty"`
+	ID           string    `json:"id"`
+	IP           string    `json:"ip"`
+	Name         string    `json:"name"`
+	Label        string    `json:"label"`
+	FirstSeen    time.Time `json:"firstSeen"`
+	LastSeen     time.Time `json:"lastSeen"`
+	Visits       int       `json:"visits"`
+	Downloads    int       `json:"downloads"`
+	Bytes        int64     `json:"bytes"`
+	Blocked      bool      `json:"blocked"`
 }
 
 type Request struct {
@@ -168,6 +174,9 @@ func New(dataDir string, onChange func()) (*Manager, error) {
 }
 
 func validateSettings(s SettingsView) error {
+	if s.Language != "" && !i18n.Supported(s.Language) {
+		return errors.New("idioma no disponible")
+	}
 	if provider.Name(s.Provider) == "" {
 		return errors.New("elige un proveedor de internet disponible")
 	}
@@ -203,6 +212,9 @@ func (m *Manager) UpdateSettings(p SettingsPatch) error {
 	m.mu.Lock()
 	previous, oldHash := m.settings, m.pagePassword
 	next := previous
+	if p.Language != nil {
+		next.Language = *p.Language
+	}
 	if p.Provider != nil {
 		next.Provider = *p.Provider
 	}
@@ -328,6 +340,19 @@ func (m *Manager) Name(ip string) string {
 	defer m.mu.RUnlock()
 	return m.history[normalIP(ip)].Name
 }
+
+// RequestName preserves explicit host aliases. A new visitor-supplied name
+// can supersede an earlier suggestion, even for browsers sharing one IP.
+func (m *Manager) RequestName(r Request) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	v := m.history[r.IP]
+	if r.Name != "" && (v.Name == "" || v.VisitorNamed) {
+		return r.Name
+	}
+	return v.Name
+}
+
 func (m *Manager) IsBlocked(ip string) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -388,16 +413,40 @@ func (m *Manager) RecordDownload(ip string, bytes int64) error {
 	m.changed()
 	return err
 }
+
+// Keep names on a single line and prevent bidi controls from reordering
+// the IP address or the tray actions. Preserve script-specific joiners.
+func cleanName(name string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, name))
+}
+
 func (m *Manager) SetName(ip, name string) error {
 	ip = normalIP(ip)
-	name = strings.TrimSpace(name)
+	name = cleanName(name)
 	if ip == "" {
 		return errors.New("IP no válida")
 	}
-	if len(name) > 80 {
+	if utf8.RuneCountInString(name) > 80 {
 		return errors.New("el nombre no puede superar 80 caracteres")
 	}
 	m.mu.Lock()
+	err := m.setNameLocked(ip, name, false)
+	m.mu.Unlock()
+	if err == nil {
+		m.changed()
+	}
+	return err
+}
+
+func (m *Manager) setNameLocked(ip, name string, visitorNamed bool) error {
 	previous, existed := m.history[ip]
 	v := previous
 	if v.ID == "" {
@@ -405,6 +454,7 @@ func (m *Manager) SetName(ip, name string) error {
 		v = Visitor{ID: visitorID(ip), IP: ip, FirstSeen: now, LastSeen: now}
 	}
 	v.Name = name
+	v.VisitorNamed = visitorNamed
 	m.history[ip] = v
 	err := m.saveLocked()
 	if err != nil {
@@ -413,11 +463,7 @@ func (m *Manager) SetName(ip, name string) error {
 		} else {
 			delete(m.history, ip)
 		}
-		m.mu.Unlock()
-		return err
 	}
-	m.mu.Unlock()
-	m.changed()
 	return err
 }
 func (m *Manager) SetBlocked(ip string, blocked bool) error {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"html"
 	"io"
 	"io/fs"
 	"mime"
@@ -17,6 +18,7 @@ import (
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/activity"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/core"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/format"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/i18n"
 )
 
 // copyBuffer is the chunk size used when streaming downloads. Big enough to
@@ -26,8 +28,9 @@ const copyBuffer = 256 * 1024
 // ------------------------------------------------------------------- the page
 
 func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Add("Vary", "Accept-Language")
 	if !s.authorised(r) {
-		s.expiredPage(w)
+		s.expiredPage(w, r)
 		return
 	}
 	s.observe(r, true)
@@ -43,6 +46,7 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 	// Replace only the quoted placeholder, so that the surrounding
 	// `window.__FTE_BASE__=` identifier survives intact.
 	body := strings.ReplaceAll(string(page), `"__FTE_BASE__"`, strconv.Quote("/s/"+s.token))
+	body = i18n.Page(body, i18n.Browser(r.URL.Query().Get("lang"), r.Header.Get("Accept-Language")))
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writePageAsset(w, r, []byte(body))
@@ -50,10 +54,15 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 
 // expiredPage answers a stale link with a minimal self-contained page, since
 // the real bundle is keyed to a token that no longer exists.
-func (s *Server) expiredPage(w http.ResponseWriter) {
+func (s *Server) expiredPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusGone)
-	w.Write([]byte(expiredHTML))
+	code := i18n.Browser(r.URL.Query().Get("lang"), r.Header.Get("Accept-Language"))
+	page := strings.Replace(expiredHTML, `lang="es"`, `lang="`+code+`" dir="`+i18n.Direction(code)+`"`, 1)
+	for _, key := range []string{"Enlace no disponible", "Este enlace ya no está disponible", "Quien te lo envió ha dejado de compartir estos archivos. Pídele un enlace nuevo si todavía los necesitas."} {
+		page = strings.Replace(page, key, html.EscapeString(i18n.Text(code, key)), 1)
+	}
+	w.Write([]byte(page))
 }
 
 func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
@@ -132,6 +141,7 @@ type manifestFile struct {
 	FolderID       string `json:"folderId"`
 	RelativePath   string `json:"relativePath"`
 	ModifiedText   string `json:"modifiedText"`
+	ModifiedDate   string `json:"modifiedDate"`
 }
 
 type manifestFolder struct {
@@ -208,6 +218,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 			FolderID:     folderID,
 			RelativePath: entry.RelativePath(),
 			ModifiedText: format.Date(entry.ModTime),
+			ModifiedDate: entry.ModTime.Format("2006-01-02"),
 		})
 		total += entry.Size
 	}

@@ -27,3 +27,5 @@ enum {
 void fteTrayCreate(const void *bytes, size_t length);
 void fteTrayUpdate(const char *content, const char *activity, int state);
 void fteTrayCopyFeedback(bool success);
+void fteTrayLabels(const char *json);
+void fteTrayApproval(const char *json);

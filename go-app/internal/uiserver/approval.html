@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="{{.Language}}" dir="{{.Direction}}">
+<head>
+<meta charset="utf-8">
+<title>File Transfer Easy</title>
+<style>
+:root { color-scheme: light dark; font: 14px/1.35 system-ui, sans-serif }
+body { margin: 0; padding: 14px 18px; text-align: center; display: grid; gap: 5px }
+h1 { font-size: 15px; margin: 0; font-weight: 600 }
+bdi { display: block; font-size: 17px; font-weight: 600 }
+bdi, h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+address { font: 14px monospace; direction: ltr; margin-bottom: 5px }
+div { display: flex; gap: 10px; align-self: end; margin-top: 4px }
+button { flex: 1; border-radius: 7px; background: transparent; color: inherit; border: 1px solid #8889;
+  padding: 6px; font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere }
+#accept { background: #2458d4; color: white; border-color: transparent }
+button:hover { filter: brightness(1.15); border-color: #5482e9 }
+button:disabled { opacity: .6; cursor: default }
+</style>
+</head>
+<body>
+{{if .ID}}
+<h1>{{.Title}}</h1>
+{{if .Name}}<bdi title="{{.Name}}">{{.Name}}</bdi>{{end}}
+<address>{{.IP}}</address>
+<div data-request="{{.ID}}">
+  <button id="reject" disabled>{{.Reject}}</button>
+  <button id="accept" disabled>{{.Accept}}</button>
+</div>
+<script>
+  const controls = document.querySelector('div');
+  const buttons = controls.querySelectorAll('button');
+  // Do not pass an accidental double click on to the next visitor.
+  function enable() { buttons.forEach(button => button.disabled = false); }
+  setTimeout(enable, 400);
+  controls.addEventListener('click', async event => {
+    if (event.target.tagName !== 'BUTTON' || event.target.disabled) return;
+    buttons.forEach(button => button.disabled = true);
+    try {
+      const response = await fetch('/api/requests/respond', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-FTE-Token': new URLSearchParams(location.search).get('t')},
+        body: JSON.stringify({id: controls.dataset.request, accept: event.target.id === 'accept'})
+      });
+      const result = await response.json();
+      if (!result.ok) {
+        document.querySelector('h1').textContent = result.error;
+        enable();
+      }
+    } catch (error) { enable(); }
+  });
+</script>
+{{end}}
+</body>
+</html>

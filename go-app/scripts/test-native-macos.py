@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="fte-tray-") as directory:
     (folder / "test.txt").write_text("nested", encoding="utf-8")
     (work / "access.json").write_text(json.dumps({
         "version": 1,
-        "settings": {"localOnly": True, "theme": "light", "maxUploadMB": 100,
+        "settings": {"localOnly": True, "language": "en", "requireApproval": True, "theme": "light", "maxUploadMB": 100,
                      "uploadDir": str(work), "pageTitle": "Prueba"},
     }), encoding="utf-8")
 
@@ -35,9 +35,27 @@ with tempfile.TemporaryDirectory(prefix="fte-tray-") as directory:
         buildTray(wails, core, desktop)
         if !core.Access.Settings().LocalOnly { log.Fatal("expected isolated local mode") }
         go func() {
+            // Wails shows the initial window when navigation finishes.
+            // Hide only after that event to exercise an already running app.
+            for i:=0;i<200 && !window.IsVisible();i++ {time.Sleep(50*time.Millisecond)}
+            if !window.IsVisible() {log.Fatal("initial webview never became visible")}
             desktop.HideWindow()
             time.Sleep(300*time.Millisecond)
             if window.IsVisible() { log.Fatal("window not hidden before drop") }
+            const ip="192.0.2.77"
+            session, err := core.Access.NewSession(ip)
+            if err != nil {log.Fatal(err)}
+            if _, err=core.Access.Access(session,ip,"test","María","",true);err!=nil {log.Fatal(err)}
+            for i:=0;i<150;i++ {
+                var ready bool
+                application.InvokeSync(func(){ready=testTrayApproval()})
+                if ready {break}
+                time.Sleep(100*time.Millisecond)
+            }
+            for i:=0;i<100 && core.Access.Authorize(session,ip).Status!="allowed";i++ {time.Sleep(100*time.Millisecond)}
+            if core.Access.Authorize(session,ip).Status!="allowed" || core.Access.Name(ip)!="María" || window.IsVisible(){
+                log.Fatalf("tray approval status=%q remembered=%q visible=%v request=%+v",core.Access.Authorize(session,ip).Status,core.Access.Name(ip),window.IsVisible(),core.TrayApproval())
+            }
             application.InvokeSync(testTrayDrop)
             for i := 0; i < 200; i++ {
                 state := core.Snapshot()
@@ -58,8 +76,8 @@ func localNetwork() *net.IPNet {
 }
 func unusedNetwork() *net.IPNet {""")
     bridge = replace_once((root / "tray_native_darwin.go").read_text(), '*/\nimport "C"',
-                          'void fteTestTrayDrop(void);\n*/\nimport "C"')
-    bridge += "\nfunc testTrayDrop() { C.fteTestTrayDrop() }\n"
+                          'int fteTestTrayApproval(void); void fteTestTrayDrop(void);\n*/\nimport "C"')
+    bridge += "\nfunc testTrayApproval() bool {return C.fteTestTrayApproval()!=0}\nfunc testTrayDrop() { C.fteTestTrayDrop() }\n"
     # cgo passes .m paths directly to Clang. Build the instrumented copy
     # separately and exclude the original from the overlay to avoid duplicates.
     obj = work / "tray.o"
@@ -82,4 +100,5 @@ func unusedNetwork() *net.IPNet {""")
     subprocess.run([str(binary)], cwd=work, env=env, timeout=60, check=True)
     if not (work / "tray.passed").exists():
         raise SystemExit("La ventana se cerró antes de completar la prueba")
+    print("PASS native approval persists the name and keeps the main window hidden")
     print("PASS native status item → Go → file + folder in local session, window shown after hidden drop")

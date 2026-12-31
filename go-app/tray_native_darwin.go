@@ -20,6 +20,14 @@ import (
 // immutable. Native callbacks queue work so drag tracking never waits on Go.
 var nativeTrayAction func(int)
 var nativeTrayDrop func([]string)
+var nativeTrayRespond func(string, bool)
+
+//export fteTrayRespond
+func fteTrayRespond(id *C.char, accept C.int) {
+	if nativeTrayRespond != nil {
+		go nativeTrayRespond(C.GoString(id), accept != 0)
+	}
+}
 
 //export fteTrayAction
 func fteTrayAction(action C.int) {
@@ -42,6 +50,13 @@ func buildNativeTray(wails *application.App, core *app.App, desktop *desktopBrid
 		return false
 	}
 	nativeTrayDrop = desktop.AddDroppedPaths
+	nativeTrayRespond = func(id string, accept bool) {
+		if err := core.Access.Respond(id, accept); err != nil {
+			core.Tracker.Logf("warn", "%s", err.Error())
+			core.MarkDirty()
+			desktop.ShowWindow()
+		}
+	}
 	nativeTrayAction = func(action int) {
 		var err error
 		switch action {
@@ -83,6 +98,22 @@ func buildNativeTray(wails *application.App, core *app.App, desktop *desktopBrid
 	desktop.adoptTray(&trayHandles{refreshNative: func(summary app.Summary) {
 		if previous == summary {
 			return
+		}
+		if previous.Language != summary.Language {
+			labels := map[string]string{}
+			for _, key := range []string{"Arrastra archivos o carpetas aquí para compartirlos.", "Abrir la ventana", "Abrir el enlace", "Copiar enlace", "Copiar enlace local", "Añadir archivos…", "Añadir carpeta…", "Compartir", "Reintentar", "Cancelar preparación", "Dejar de compartir", "Salir"} {
+				labels[key] = summary.Text(key)
+			}
+			data, _ := json.Marshal(labels)
+			raw := C.CString(string(data))
+			C.fteTrayLabels(raw)
+			C.free(unsafe.Pointer(raw))
+		}
+		if previous.Pending != summary.Pending || previous.PendingCount != summary.PendingCount || previous.Language != summary.Language {
+			data, _ := json.Marshal(summary.Approval())
+			raw := C.CString(string(data))
+			C.fteTrayApproval(raw)
+			C.free(unsafe.Pointer(raw))
 		}
 		previous = summary
 		content, activity := C.CString(summary.ContentLine()), C.CString(summary.ActivityLine())

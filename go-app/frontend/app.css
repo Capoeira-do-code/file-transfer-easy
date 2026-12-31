@@ -671,3 +671,15 @@ dialog[open] { animation: enter .15s ease-out }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
+
+/* Leave room for longer translations and keep network addresses readable. */
+.settings-tabs button, .dialog-foot button, .request-row button, .empty-actions button {
+  white-space: normal; overflow-wrap: anywhere;
+}
+.settings-tabs button { text-align: start }
+#settings-general { gap: 14px }
+#setting-language { unicode-bidi: plaintext }
+[dir=rtl] .settings-tabs { border-right: 0; border-left: 1px solid var(--line) }
+[dir=rtl] .dialog-foot p { margin-right: 0; margin-left: auto }
+[dir=rtl] :is(#url-text, #lan-url, #setting-upload-dir) { direction: ltr; text-align: left }
+:is(.request-person, .history-person) strong, .vis-ip, .item-name { unicode-bidi: plaintext }

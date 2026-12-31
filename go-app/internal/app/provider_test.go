@@ -99,6 +99,19 @@ func TestSwitchDuringPublicationPreservesLANAndRejectsLateActions(t *testing.T) 
 		t.Error("provider switch did not isolate visitor sessions")
 	}
 	readFile()
+	// The client can finish reading Content-Length before the handler saves
+	// the final download. Wait for that write before tearing down the fixture.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		history := a.Access.History()
+		if len(history) == 1 && history[0].Downloads == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("missing LAN downloads: %+v", history)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	if a.Access.Settings().Provider != provider.Cloudflare {
 		t.Error("temporary choice replaced preference")
 	}

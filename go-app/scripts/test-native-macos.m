@@ -4,6 +4,12 @@
 #ifndef FTE_TRAY_INTEGRATION
 static NSArray<NSString *> *received;
 static int lastAction;
+static NSString *responseID;
+static int accepted;
+void fteTrayRespond(char *id, int accept) {
+    responseID = [NSString stringWithUTF8String:id];
+    accepted = accept;
+}
 void fteTrayAction(int action) { lastAction = action; }
 void fteTrayDrop(char *payload) {
     NSData *data = [[NSString stringWithUTF8String:payload] dataUsingEncoding:NSUTF8StringEncoding];
@@ -68,6 +74,18 @@ static void checkDockIcon(void) {
     assert(fabs((double)(width - right) / width - 0.10) < 0.01);
 }
 
+int fteTestTrayApproval(void) {
+    // A click outside the app can dismiss a transient popover between
+    // broadcasts. The status menu must reopen the same request.
+    if (!popover || ![requestName.stringValue isEqualToString:@"María"]) return 0;
+    if (!popover.shown) [controller showApproval:nil];
+    if (!popover.shown) return 0;
+    assert([requestIP.stringValue isEqualToString:@"192.0.2.77"]);
+    assert([acceptButton.title isEqualToString:@"Accept"]);
+    [acceptButton performClick:nil];
+    return 1;
+}
+
 void fteTestTrayDrop(void) {
     checkDockIcon();
     NSDictionary *env = NSProcessInfo.processInfo.environment;
@@ -91,6 +109,33 @@ int main(void) {
         assert(!copyItem.enabled && !openItem.enabled && localItem.hidden && stopItem.hidden);
         assert(!view.isAccessibilityElement && item.button.accessibilityLabel.length > 0);
         puts("PASS status item covers the full menu bar height and keeps the native button accessible");
+
+        fteTrayLabels("{\"Abrir el enlace\":\"Open link\",\"Compartir\":\"Share\"}");
+        fteTrayUpdate("Ready", "Stopped", FTETrayStart);
+        assert([openItem.title isEqualToString:@"Open link"] && [startItem.title isEqualToString:@"Share"]);
+        fteTrayApproval("{\"ID\":\"one\",\"IP\":\"192.0.2.1\",\"Name\":\"\",\"Title\":\"Access request\",\"Accept\":\"Accept\",\"Reject\":\"Reject\"}");
+        assert(popover.shown && !approvalItem.hidden && !requestName.stringValue.length);
+        fteTrayUpdate("Ready", "Stopped", FTETrayStart);
+        assert(item.button.image == requestIcon && [drop.toolTip containsString:@"192.0.2.1"]);
+        assert([requestIP.stringValue isEqualToString:@"192.0.2.1"]);
+        NSPopover *original = popover;
+        fteTrayApproval("{\"ID\":\"one\",\"IP\":\"192.0.2.1\",\"Name\":\"María\",\"Title\":\"Access request\",\"Accept\":\"Accept\",\"Reject\":\"Reject\"}");
+        assert(original == popover && [requestName.stringValue isEqualToString:@"María"]);
+        [acceptButton performClick:nil];
+        assert(accepted && [responseID isEqualToString:@"one"] && !popover.shown);
+        fteTrayApproval("{\"ID\":\"two\",\"IP\":\"2001:db8::1\",\"Name\":\"\",\"Title\":\"Access request\",\"Accept\":\"Accept\",\"Reject\":\"Reject\"}");
+        assert(popover.shown && [requestIP.stringValue isEqualToString:@"2001:db8::1"]);
+        [popover close];
+        [controller showApproval:nil];
+        assert(popover.shown);
+        lastDecision = 0;
+        [rejectButton performClick:nil];
+        assert(!accepted && [responseID isEqualToString:@"two"]);
+        fteTrayApproval("{\"ID\":\"\"}");
+        assert(approvalItem.hidden && !popover);
+        fteTrayLabels("{}");
+        fteTrayUpdate("Listo", "Detenido", 0);
+        puts("PASS localized tray, live name, persistent IP, approve, next visitor, reopen and reject");
 
         NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         NSFileManager *files = NSFileManager.defaultManager;

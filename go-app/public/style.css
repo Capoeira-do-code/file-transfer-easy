@@ -234,3 +234,13 @@ input:focus { border-color: var(--blue); outline: 3px solid var(--accent-soft) }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important }
 }
+
+.masthead { flex-wrap: wrap }
+.language-picker { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; color: var(--ink-soft) }
+.language-picker select { color: inherit; background: var(--bg); font: inherit; font-size: 14px; max-width: 10em; min-height: 36px; border: 0; cursor: pointer }
+[dir=rtl] :is(.row, .folder, .summary, .gate, input) { text-align: start }
+[dir=rtl] :is(.name, .path) { unicode-bidi: plaintext }
+@media (max-width: 520px) {
+  .language-picker select { max-width: 7em }
+  #upload-jump { margin-inline-start: auto }
+}

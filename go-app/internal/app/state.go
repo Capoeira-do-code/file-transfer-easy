@@ -6,6 +6,7 @@ import (
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/access"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/activity"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/format"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/i18n"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/provider"
 )
 
@@ -142,9 +143,7 @@ func (a *App) Snapshot() State {
 	visitors, transfers, stats, logs := a.Tracker.Snapshot()
 	requests := a.Access.Requests()
 	for i := range requests {
-		if name := a.Access.Name(requests[i].IP); name != "" {
-			requests[i].Name = name
-		}
+		requests[i].Name = a.Access.RequestName(requests[i])
 	}
 
 	state := State{
@@ -171,6 +170,17 @@ func (a *App) Snapshot() State {
 		Settings: a.Access.Settings(),
 		History:  make([]HistoryView, 0),
 		Requests: requests,
+	}
+
+	if lang := state.Settings.Language; lang != "" && lang != "es" {
+		if name := provider.Name(state.Share.Provider); name != "" {
+			switch ShareStatus(state.Share.Status) {
+			case StatusStarting:
+				state.Share.StatusText = i18n.Text(lang, "Conectando con") + " " + name + "…"
+			case StatusChecking:
+				state.Share.StatusText = i18n.Text(lang, "Estamos comprobando el enlace de") + " " + name + "…"
+			}
+		}
 	}
 
 	for _, item := range items {

@@ -318,3 +318,93 @@ func TestProviderSettingsMigrationAndValidation(t *testing.T) {
 		t.Fatalf("did not restore prompts: %v", err)
 	}
 }
+
+func TestOnlyApprovedNamesFollowIPAndNeverGrantAccess(t *testing.T) {
+	dir := t.TempDir()
+	m, err := New(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.UpdateSettings(SettingsPatch{RequireApproval: value(true), Language: value("fr")}); err != nil {
+		t.Fatal(err)
+	}
+	const ip = "2001:db8::1"
+	request := func(name string) Decision {
+		id, err := m.NewSession(ip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := m.Access(id, ip, "Browser", "", "", false)
+		if err != nil || d.Status != "pending" || d.RequestID == "" {
+			t.Fatalf("new session: %+v %v", d, err)
+		}
+		if name != "" {
+			update, err := m.Access(id, ip, "Browser", name, "", true)
+			if err != nil || update.RequestID != d.RequestID {
+				t.Fatalf("update: %+v %v", update, err)
+			}
+		}
+		return d
+	}
+	first := request("Nobody")
+	if err = m.Respond(first.RequestID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Respond(first.RequestID, true); err == nil || m.Name(ip) != "" {
+		t.Fatal("denied identity was saved or reused")
+	}
+	label := strings.Repeat("名", 40)
+	second := request("  " + label + "\n\u202e ")
+	if m.Name(ip) != "" {
+		t.Fatal("name persisted before approval")
+	}
+	if err = m.Respond(second.RequestID, true); err != nil {
+		t.Fatal(err)
+	}
+	m, err = New(dir, nil)
+	if err != nil || m.Name(ip) != label || m.Settings().Language != "fr" {
+		t.Fatalf("restore: %q, %v", m.Name(ip), err)
+	}
+	third := request("")
+	if got := m.RequestName(m.Requests()[0]); got != label {
+		t.Fatal(got)
+	}
+	if err = m.Respond(third.RequestID, false); err != nil {
+		t.Fatal(err)
+	}
+	fourth := request("Nora")
+	if err = m.Respond(fourth.RequestID, true); err != nil || m.Name(ip) != "Nora" {
+		t.Fatalf("updated name: %q %v", m.Name(ip), err)
+	}
+	if err = m.SetName(ip, "Office"); err != nil {
+		t.Fatal(err)
+	}
+	fifth := request("Other")
+	if err = m.Respond(fifth.RequestID, true); err != nil || m.Name(ip) != "Office" {
+		t.Fatal("overwrote a manual alias")
+	}
+	if err = m.UpdateSettings(SettingsPatch{Language: value("../../bad")}); err == nil || m.Settings().Language != "fr" {
+		t.Fatal("invalid language accepted")
+	}
+}
+
+func TestRespondRejectsExpiredAndFailedSave(t *testing.T) {
+	m := manager(t)
+	if err := m.UpdateSettings(SettingsPatch{RequireApproval: value(true)}); err != nil {
+		t.Fatal(err)
+	}
+	ip := "192.0.2.45"
+	id, _ := m.NewSession(ip)
+	d, err := m.Access(id, ip, "", "Ada", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.file = t.TempDir()
+	if err = m.Respond(d.RequestID, true); err == nil || m.Name(ip) != "" || m.Authorize(id, ip).Status != "pending" {
+		t.Fatal("failed save did not roll back")
+	}
+	m.sessions[id].Expires = time.Now().Add(-time.Minute)
+	if err = m.Respond(d.RequestID, true); err == nil || len(m.Requests()) != 0 {
+		t.Fatal("expired request accepted")
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const passwordRounds = 600000
@@ -194,8 +195,8 @@ func (m *Manager) allowAttemptLocked(key string) bool {
 // once. Names supplied by visitors label their request, not trusted host names.
 func (m *Manager) Access(id, ip, label, name, password string, submit bool) (Decision, error) {
 	ip = normalIP(ip)
-	name = strings.TrimSpace(name)
-	if len(name) > 80 {
+	name = cleanName(name)
+	if utf8.RuneCountInString(name) > 80 {
 		return Decision{}, errors.New("el nombre no puede superar 80 caracteres")
 	}
 	m.mu.Lock()
@@ -280,11 +281,17 @@ func (m *Manager) Requests() []Request {
 	for _, r := range m.requests {
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].ID < out[j].ID
+		}
+		return out[i].CreatedAt.After(out[j].CreatedAt)
+	})
 	return out
 }
 func (m *Manager) Respond(id string, accept bool) error {
 	m.mu.Lock()
+	m.pruneSessionsLocked(time.Now())
 	r, ok := m.requests[id]
 	if !ok || r.Status != "pending" {
 		m.mu.Unlock()
@@ -295,6 +302,14 @@ func (m *Manager) Respond(id string, accept bool) error {
 		return errors.New("esta IP está bloqueada")
 	}
 	if accept {
+		// Persist a suggestion only after explicit approval. It is never a grant.
+		v := m.history[r.IP]
+		if r.Name != "" && (v.Name == "" || v.VisitorNamed) && r.Name != v.Name {
+			if err := m.setNameLocked(r.IP, r.Name, true); err != nil {
+				m.mu.Unlock()
+				return err
+			}
+		}
 		r.Status = "approved"
 	} else {
 		r.Status = "denied"

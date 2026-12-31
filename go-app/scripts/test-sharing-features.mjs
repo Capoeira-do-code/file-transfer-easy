@@ -200,7 +200,7 @@ try {
   featureServer := &http.Server{Handler:featureMux, ReadHeaderTimeout:10*time.Second}
   defer featureServer.Close()
   go featureServer.Serve(featureListener)
-  featureURL := "http://"+featureListener.Addr().String()+"/s/feature-test/"
+  featureURL := "http://"+featureListener.Addr().String()+"/s/feature-test/?lang=es"
   fmt.Fprintln(os.Stderr, "FTE_FEATURE_PUBLIC " + featureURL)
 `);
   main = replaceOnce(main, '\treturn wails.Run()', `
@@ -243,7 +243,7 @@ try {
   for (const stream of [app.stdout, app.stderr]) {
     stream.on('data', chunk => { log = (log + chunk).slice(-100_000); });
   }
-  const publicURL = await waitFor('public loopback server', () => log.match(/FTE_FEATURE_PUBLIC (http:\/\/127\.0\.0\.1:\d+\/s\/feature-test\/)/)?.[1]);
+  const publicURL = await waitFor('public loopback server', () => log.match(/FTE_FEATURE_PUBLIC (http:\/\/127\.0\.0\.1:\d+\/s\/feature-test\/\?lang=es)/)?.[1]);
   if (!webview2) {
     const desktop = await waitFor('desktop loopback server', () => log.match(/FTE_ADMIN (http:\/\/127\.0\.0\.1:\d+\/)/)?.[1]);
     const chrome = process.env.CHROME_BIN || (process.platform === 'darwin'
@@ -307,6 +307,32 @@ try {
       form.requestSubmit(); return true;
     `);
   }
+
+  phase = 'independent host and recipient languages';
+  async function setHostLanguage(language) {
+    await openSettings('general');
+    await admin.evaluate(`document.querySelector('#setting-language').value='${language}'; document.querySelector('#settings-form').requestSubmit(); true`);
+    await pageHas(admin, `document.documentElement.lang === '${language}' && !!document.querySelector('#setting-language') && typeof window.fteText === 'function'`, 'localized desktop after save');
+    assert.equal((await state()).settings.language, language);
+    assert.equal((await state()).settings.pageTitle, 'Archivos compartidos');
+  }
+  async function setPublicLanguage(language) {
+    await evaluate(recipient, `const picker=document.querySelector('#visitor-language'); picker.value='${language}'; picker.dispatchEvent(new Event('change')); return true;`);
+    await pageHas(recipient, `document.documentElement.lang === '${language}' && document.querySelector('#visitor-language')?.value === '${language}'`, 'localized recipient page');
+  }
+  await setHostLanguage('en');
+  assert.equal(await admin.evaluate("document.querySelector('#settings-save').textContent.trim()"), 'Save changes');
+  assert.equal(await admin.evaluate("window.fteText('Aceptar')"), 'Accept');
+  assert.equal(await recipient.evaluate('document.documentElement.lang'), 'es');
+  await setPublicLanguage('ar');
+  assert.equal(await recipient.evaluate('document.documentElement.dir'), 'rtl');
+  assert.equal(await recipient.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true);
+  await setPublicLanguage('en');
+  await pageHas(recipient, "document.querySelector('#page-title').textContent === 'Shared files'", 'translated default title');
+  assert.equal(await recipient.evaluate("document.querySelector('#upload-start').textContent.trim()"), 'Send');
+  await setPublicLanguage('es');
+  await setHostLanguage('es');
+  console.log('PASS independent languages, default title, right-to-left visitor layout and return to Spanish');
 
   phase = 'network selection before sharing';
   for (const [mode, local] of [['local', true], ['internet', false]]) {
@@ -438,10 +464,44 @@ try {
     const message = await recipient.evaluate("document.querySelector('.gate [role=alert]')?.hidden === false ? document.querySelector('.gate [role=alert]').textContent : ''");
     return /contrase.*correct/i.test(message) ? message : null;
   });
-  await submitPagePassword(pagePassword);
+  await submitPagePassword(pagePassword, '');
   await pageHas(recipient, "document.querySelector('.gate h2')?.textContent === 'Esperando autorización'", 'pending approval gate');
   await pageHas(admin, "[...document.querySelectorAll('#request-list button')].some(button=>button.textContent==='Aceptar')", 'desktop approval request');
-  await clickText(admin, '#request-list button', 'Aceptar');
+  await pageHas(admin, "document.querySelector('#request-list strong')?.textContent === '127.0.0.1'", 'anonymous visitor identified by IP');
+  const pendingID = (await state()).requests.find(r => r.status === 'pending').id;
+  await evaluate(recipient, `
+    const form=document.querySelector('.gate form');
+    form.querySelector('input[type=text]').value='Browser visitor';
+    form.requestSubmit(); return true;
+  `);
+  await pageHas(admin, "document.querySelector('#request-list strong')?.textContent === 'Browser visitor' && document.querySelector('#request-list small').textContent.includes('127.0.0.1')", 'request updated with name and IP');
+  assert.equal((await state()).requests.find(r => r.status === 'pending').id, pendingID);
+  if (webview2) {
+    const target = await waitFor('native tray notification', async () => {
+      const pages = await json(`${debuggerURL}/json/list`);
+      return pages.find(page => page.type === 'page' && page.url.startsWith(adminURL + 'approval?'));
+    });
+    const popup = await CDP.connect(target.webSocketDebuggerUrl);
+    try {
+      await pageHas(popup, "document.querySelector('bdi')?.textContent === 'Browser visitor' && document.querySelector('#accept')?.disabled === false && document.visibilityState === 'visible'", 'visible tray popup with updated visitor');
+      assert.equal(await popup.evaluate("document.querySelector('address').textContent"), '127.0.0.1');
+      await popup.evaluate("document.querySelector('#accept').click(); true");
+    } finally { popup.close(); }
+  } else {
+    // Exercise the real guarded popup used by the Windows and Linux tray.
+    const notification = new URL('/approval', adminURL);
+    notification.searchParams.set('t', token);
+    await admin.call('Page.navigate', {url: notification.href});
+    await pageHas(admin, "document.querySelector('#accept')?.disabled === false", 'tray buttons ready');
+    assert.equal(await admin.evaluate("document.querySelector('bdi').textContent"), 'Browser visitor');
+    assert.equal(await admin.evaluate("document.querySelector('address').textContent"), '127.0.0.1');
+    await admin.evaluate("document.querySelector('#accept').click(); true");
+    await waitFor('tray decision', async () => (await state()).requests.some(r => r.id === pendingID && r.status === 'approved'));
+    await admin.call('Page.navigate', {url: adminURL});
+    await pageHas(admin, "!!document.querySelector('#btn-settings')", 'desktop after tray approval');
+  }
+  console.log('PASS tray popup shows updated name and IP and accepts the matching request');
+  await waitFor('approved name saved for IP', async () => (await state()).history.some(visitor => visitor.ip === '127.0.0.1' && visitor.name === 'Browser visitor'));
   await pageHas(recipient, "!document.querySelector('.gate') && !!document.querySelector('.unlock-button')", 'approved protected file list');
   assert.equal((await access()).status, 'allowed');
   console.log(`PASS incorrect page password: ${pageError}; real recipient approval opens the page`);
@@ -511,6 +571,7 @@ try {
   await submitPagePassword(pagePassword, 'Denied visitor');
   await pageHas(recipient, "document.querySelector('.gate h2')?.textContent === 'Esperando autorización'", 'second pending approval');
   await pageHas(admin, "[...document.querySelectorAll('#request-list button')].some(button=>button.textContent==='Rechazar')", 'second desktop approval request');
+  await pageHas(admin, "document.querySelector('#request-list strong')?.textContent === 'Recipient test name'", 'host alias takes precedence');
   await clickText(admin, '#request-list button', 'Rechazar');
   await pageHas(recipient, "document.querySelector('.gate h2')?.textContent === 'Acceso rechazado'", 'rejected visitor feedback');
   assert.equal((await access()).status, 'denied');

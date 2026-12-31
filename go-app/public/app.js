@@ -6,6 +6,9 @@
 (function () {
   "use strict";
 
+  var tr = window.fteText || function (text) { return text; };
+  var locale = document.documentElement.lang || 'es';
+
   /* ------------------------------------------------------------- base --- */
 
   // El literal se parte para que una sustitución global en los assets no lo toque.
@@ -87,11 +90,11 @@
     var i = 0;
     var v = n;
     while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-    return v.toLocaleString("es-ES", { maximumFractionDigits: 2 }) + " " + units[i];
+    return v.toLocaleString(locale, { maximumFractionDigits: 2 }) + " " + units[i];
   }
 
   function filesText(n) {
-    return n + " " + plural(n, "archivo", "archivos");
+    return n + " " + plural(n, tr("archivo"), tr("archivos"));
   }
 
   /* ---------------------------------------------------------- el árbol --- */
@@ -169,7 +172,7 @@
   }
 
   function fileRow(f) {
-    var name = f.name || "Archivo";
+    var name = f.name || tr("Archivo");
     var li = el("li", "row");
 
     var relativePath = f.relativePath || name;
@@ -185,18 +188,22 @@
     }
     nameEl.title = relativePath;
     txt.appendChild(nameEl);
-    var meta = el("span", "row-meta", joinDot([f.sizeText || bytesText(f.size), f.modifiedText]));
+    var modified = f.modifiedText;
+    if (f.modifiedDate) {
+      modified = new Date(f.modifiedDate + "T12:00:00").toLocaleDateString(locale, {day:"numeric", month:"short", year:"numeric"});
+    }
+    var meta = el("span", "row-meta", joinDot([bytesText(f.size), modified]));
     if (f.protected && !f.locked) meta.appendChild(el("span", "locked-badge", " · Desbloqueado"));
     txt.appendChild(meta);
-    txt.appendChild(el("span", "row-flash", "Descarga iniciada"));
+    txt.appendChild(el("span", "row-flash", tr("Descarga iniciada")));
     li.appendChild(txt);
 
     if (f.locked) {
       var unlock = el("button", "unlock-button");
       unlock.type = "button";
       unlock.appendChild(icon("lock"));
-      unlock.appendChild(el("span", "dl-label", "Desbloquear"));
-      unlock.setAttribute("aria-label", "Desbloquear " + relativePath);
+      unlock.appendChild(el("span", "dl-label", tr("Desbloquear")));
+      unlock.setAttribute("aria-label", tr("Desbloquear ") + relativePath);
       unlock.addEventListener("click", function () { openUnlock(f); });
       li.appendChild(unlock); return li;
     }
@@ -205,10 +212,10 @@
     a.setAttribute("download", name);
     a.setAttribute("data-dl", "");
     a.setAttribute("data-id", String(f.id));
-    a.setAttribute("aria-label", "Descargar " + relativePath);
+    a.setAttribute("aria-label", tr("Descargar ") + relativePath);
     a.appendChild(icon("download", "ic ic-dl"));
     a.appendChild(icon("check", "ic ic-ok"));
-    a.appendChild(el("span", "dl-label", "Descargar"));
+    a.appendChild(el("span", "dl-label", tr("Descargar")));
     li.appendChild(a);
 
     return li;
@@ -233,7 +240,7 @@
     heading.appendChild(icon("chevron", "ic chev"));
     details.appendChild(heading);
     if (group.files.length) details.appendChild(rowsList(group.files));
-    else details.appendChild(el("p", "folder-note", "Esta carpeta está vacía."));
+    else details.appendChild(el("p", "folder-note", tr("Esta carpeta está vacía.")));
     return details;
   }
 
@@ -247,7 +254,7 @@
     (data.folders || []).forEach(function (folder) {
       var key = folder.id || folder.name;
       keysByName.set(folder.name, key);
-      bucket(key, folder.name).sizeText = folder.sizeText;
+      bucket(key, folder.name);
     });
     (data.files || []).forEach(function (file) {
       if (!file.folder) { loose.push(file); return; }
@@ -256,7 +263,7 @@
       group.bytes += file.size;
     });
     groups.forEach(function (group) {
-      if (!group.sizeText) group.sizeText = bytesText(group.bytes);
+      group.sizeText = bytesText(group.bytes);
     });
     return {loose: loose, groups: groups};
   }
@@ -285,9 +292,9 @@
     searchResult.textContent = key && count ? filesText(count) : "";
     document.getElementById("no-results").hidden = !key || count !== 0;
     // La búsqueda no cambia el contenido del ZIP.
-    zipLabel.textContent = key || hasLockedFiles ? "Descargar " + zipCount + " en ZIP" : "Descargar todo (ZIP)";
-    zipLink.title = key ? "El ZIP incluye todos los archivos disponibles, sin filtrar" :
-      hasLockedFiles ? "El ZIP solo incluye los archivos desbloqueados" : "";
+    zipLabel.textContent = key || hasLockedFiles ? tr("Descargar ") + zipCount + tr(" en ZIP") : tr("Descargar todo (ZIP)");
+    zipLink.title = key ? tr("El ZIP incluye todos los archivos disponibles, sin filtrar") :
+      hasLockedFiles ? tr("El ZIP solo incluye los archivos desbloqueados") : "";
   }
   searchInput.addEventListener("input", filterFiles);
 
@@ -316,19 +323,19 @@
     zipCount = files.filter(function (file) { return !file.locked; }).length;
     var locked = count - zipCount;
     hasLockedFiles = locked > 0;
-    var summary = joinDot([filesText(count), (data.totals || {}).bytesText]);
-    if (locked) summary += " · " + locked + " con contraseña";
+    var summary = joinDot([filesText(count), data.totals && bytesText(data.totals.bytes)]);
+    if (locked) summary += " · " + locked + tr(" con contraseña");
     summaryEl.textContent = summary;
     ctaEl.hidden = !zipCount;
     uploadJump.hidden = uploadSection.hidden || !count;
     headBody.hidden = false;
     if (!count) {
       clearSearch();
-      summaryEl.textContent = publicOptions.uploadsEnabled ? "Todavía no hay archivos para descargar." : "";
+      summaryEl.textContent = publicOptions.uploadsEnabled ? tr("Todavía no hay archivos para descargar.") : "";
       if (publicOptions.uploadsEnabled) stage.textContent = "";
       else setStage(panel({
-        icon: "inbox", title: "Todavía no hay archivos",
-        text: "Los archivos aparecerán aquí cuando el remitente los añada."
+        icon: "inbox", title: tr("Todavía no hay archivos"),
+        text: tr("Los archivos aparecerán aquí cuando el remitente los añada.")
       }));
       setBusy(false);
       mode = "empty";
@@ -352,7 +359,7 @@
     built.groups.forEach(function (group) {
       list.appendChild(folderGroup(group, open.get(group.key) !== false));
     });
-    var noResults = el("p", "no-results", "No hay archivos que coincidan con tu búsqueda.");
+    var noResults = el("p", "no-results", tr("No hay archivos que coincidan con tu búsqueda."));
     noResults.setAttribute("id", "no-results");
     noResults.setAttribute("role", "status");
     list.appendChild(noResults);
@@ -388,12 +395,12 @@
 
     setStage(panel({
       icon: "clock",
-      title: "Enlace no disponible",
-      text: "El remitente ha dejado de compartir. Solicita un enlace nuevo."
+      title: tr("Enlace no disponible"),
+      text: tr("El remitente ha dejado de compartir. Solicita un enlace nuevo.")
     }));
     setBusy(false);
     showHint(false);
-    document.title = "Enlace no disponible · File Transfer Easy";
+    document.title = tr("Enlace no disponible · File Transfer Easy");
     mode = "expired";
   }
 
@@ -403,14 +410,14 @@
 
     var p = panel({
       icon: "retry",
-      title: "No se ha podido conectar",
-      text: errorText(message || "Comprueba tu conexión e inténtalo de nuevo.")
+      title: tr("No se ha podido conectar"),
+      text: errorText(message || tr("Comprueba tu conexión e inténtalo de nuevo."))
     });
 
     var btn = el("button", "btn btn-secondary");
     btn.type = "button";
     btn.appendChild(icon("retry", "ic ic-20"));
-    btn.appendChild(el("span", null, "Reintentar"));
+    btn.appendChild(el("span", null, tr("Reintentar")));
     btn.addEventListener("click", function () {
       btn.disabled = true;
       renderLoading();
@@ -458,7 +465,7 @@
     if (message && !error) messageTimer = setTimeout(function () { showMessage(""); }, 3200);
   }
   document.getElementById("action-close").addEventListener("click", function () { showMessage(""); });
-  function reason(data, fallback) { return data && (data.error || data.message) || fallback; }
+  function reason(data, fallback) { return data && tr(data.error || data.message) || fallback; }
 
   function requestJSON(url, options) {
     options = options || {};
@@ -476,7 +483,7 @@
         return {ok: response.ok, code: response.status, data: data || {}};
       });
     }).catch(function () {
-      throw new Error("No se pudo conectar con el remitente. Comprueba tu conexión e inténtalo de nuevo.");
+      throw new Error(tr("No se pudo conectar con el remitente. Comprueba tu conexión e inténtalo de nuevo."));
     }).finally(function () { clearTimeout(timeout); });
   }
 
@@ -492,7 +499,8 @@
     var options = data.settings || data;
     var theme = options.theme || data.theme || "light";
     document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
-    var title = options.pageTitle || data.title || "Archivos compartidos";
+    var title = options.pageTitle || data.title;
+    if (!title || title === "Archivos compartidos") title = tr("Archivos compartidos");
     document.getElementById("page-title").textContent = title;
     document.title = title + " · File Transfer Easy";
     customError = options.errorMessage || "";
@@ -503,28 +511,28 @@
     if (!enabled && !uploadSection.hidden) {
       var hadSelection = selectedUploads.length > 0;
       resetUploads();
-      if (hadSelection) showMessage("El remitente ha desactivado el envío de archivos.", true);
+      if (hadSelection) showMessage(tr("El remitente ha desactivado el envío de archivos."), true);
     } else if (previousMax !== publicOptions.maxUploadMB && selectedUploads.length && !uploadRequest) {
       paintUploads();
     }
     uploadSection.hidden = !enabled;
-    document.getElementById("upload-limit").textContent = "Hasta " + publicOptions.maxUploadMB + " MB por envío.";
+    document.getElementById("upload-limit").textContent = tr("Hasta ") + publicOptions.maxUploadMB + tr(" MB por envío.");
   }
   function errorText(message) {
     return customError && message.indexOf(customError) < 0 ? message + "\n" + customError : message;
   }
 
   var gateTitles = {
-    password: "Acceso con contraseña",
-    pending: "Esperando autorización",
-    denied: "Acceso rechazado",
-    blocked: "Acceso bloqueado"
+    password: tr("Acceso con contraseña"),
+    pending: tr("Esperando autorización"),
+    denied: tr("Acceso rechazado"),
+    blocked: tr("Acceso bloqueado")
   };
   var gateMessages = {
-    password: "Introduce la contraseña que te ha dado el remitente.",
-    pending: "El remitente ha recibido tu solicitud. La página se abrirá en cuanto la acepte.",
-    denied: "El remitente ha rechazado tu solicitud.",
-    blocked: "El remitente ha bloqueado el acceso desde este dispositivo."
+    password: tr("Introduce la contraseña que te ha dado el remitente."),
+    pending: tr("El remitente ha recibido tu solicitud. La página se abrirá en cuanto la acepte."),
+    denied: tr("El remitente ha rechazado tu solicitud."),
+    blocked: tr("El remitente ha bloqueado el acceso desde este dispositivo.")
   };
 
   function renderGate(data, visitorName) {
@@ -543,14 +551,14 @@
     var gate = el("section", "gate");
     gate.appendChild(icon(data.status === "pending" ? "clock" : "lock", "panel-icon"));
     gate.appendChild(el("h1", "gate-title", document.getElementById("page-title").textContent));
-    var title = el("h2", "", gateTitles[data.status] || "Acceso no disponible");
+    var title = el("h2", "", gateTitles[data.status] || tr("Acceso no disponible"));
     title.setAttribute("aria-live", "polite");
     gate.appendChild(title);
-    gate.appendChild(el("p", "", data.error || gateMessages[data.status] || data.message));
+    gate.appendChild(el("p", "", tr(data.error) || gateMessages[data.status] || tr(data.message)));
     if (data.status === "password" || data.status === "pending") {
       gate.appendChild(accessForm(data.status, visitorName));
     } else {
-      var retry = el("button", "btn btn-secondary", "Comprobar acceso");
+      var retry = el("button", "btn btn-secondary", tr("Comprobar acceso"));
       retry.type = "button";
       retry.addEventListener("click", function () { load(true); });
       gate.appendChild(retry);
@@ -563,7 +571,7 @@
   function accessForm(status, visitorName) {
     var form = el("form"), password;
     if (status === "password") {
-      var passwordLabel = el("label", "", "Contraseña");
+      var passwordLabel = el("label", "", tr("Contraseña"));
       password = el("input");
       password.type = "password";
       password.autocomplete = "current-password";
@@ -571,7 +579,7 @@
       passwordLabel.appendChild(password);
       form.appendChild(passwordLabel);
     }
-    var nameLabel = el("label", "", password ? "Tu nombre (opcional)" : "Tu nombre");
+    var nameLabel = el("label", "", password ? tr("Tu nombre (opcional)") : tr("Tu nombre"));
     var name = el("input");
     name.type = "text";
     name.autocomplete = "nickname";
@@ -584,11 +592,11 @@
     error.hidden = true;
     error.setAttribute("role", "alert");
     form.appendChild(error);
-    var submit = el("button", "btn btn-primary", password ? "Continuar" : "Actualizar nombre");
+    var submit = el("button", "btn btn-primary", password ? tr("Continuar") : tr("Actualizar nombre"));
     submit.type = "submit";
     form.appendChild(submit);
     name.addEventListener("input", function () {
-      if (!password) submit.textContent = "Actualizar nombre";
+      if (!password) submit.textContent = tr("Actualizar nombre");
     });
     function report(message) {
       error.textContent = errorText(message);
@@ -599,7 +607,7 @@
       if (submit.disabled) return;
       var body = {name: name.value.trim()};
       if (password) body.password = password.value;
-      else if (!body.name) { report("Escribe tu nombre."); return; }
+      else if (!body.name) { report(tr("Escribe tu nombre.")); return; }
       submit.disabled = true;
       error.hidden = true;
       postJSON(BASE + "/api/access", body).then(function (result) {
@@ -608,17 +616,17 @@
         if (result.code === 410) { renderExpired(); return; }
         var decision = result.data.status;
         if (!result.ok || !decision || decision === "password") {
-          report(reason(result.data, "No se pudo comprobar el acceso (HTTP " + result.code + ")."));
+          report(reason(result.data, tr("No se pudo comprobar el acceso (HTTP ") + result.code + ")."));
         } else if (decision === "allowed") {
           load(true);
         } else if (decision === "pending" && !password) {
-          submit.textContent = "Nombre actualizado";
+          submit.textContent = tr("Nombre actualizado");
         } else {
           renderGate(result.data, body.name);
         }
       }).catch(function () {
         submit.disabled = false;
-        report("No se pudo conectar con el remitente.");
+        report(tr("No se pudo conectar con el remitente."));
       });
     });
     return form;
@@ -633,7 +641,7 @@
     unlockTarget = file;
     unlockReturnFocus = document.activeElement;
     var kind = file.protectionKind || (file.folder ? "folder" : "file");
-    document.getElementById("unlock-title").textContent = kind === "folder" ? "Desbloquear carpeta" : "Desbloquear archivo";
+    document.getElementById("unlock-title").textContent = kind === "folder" ? tr("Desbloquear carpeta") : tr("Desbloquear archivo");
     document.getElementById("unlock-name").textContent = file.protectionName || (kind === "folder" ? file.folder || file.name : file.name);
     unlockPassword.value = "";
     unlockError.hidden = true;
@@ -672,10 +680,10 @@
         if (target === unlockTarget) closeUnlock();
         load(true);
       } else {
-        report(reason(result.data, "No se pudo desbloquear el archivo (HTTP " + result.code + ")."));
+        report(reason(result.data, tr("No se pudo desbloquear el archivo (HTTP ") + result.code + ")."));
         if (result.data.status || result.code === 410) load(true);
       }
-    }).catch(function () { report("No se pudo conectar con el remitente."); });
+    }).catch(function () { report(tr("No se pudo conectar con el remitente.")); });
   });
 
   /* ------------------------------------------------------------- envíos --- */
@@ -696,6 +704,8 @@
     var list = document.getElementById("upload-selection");
     list.textContent = "";
     uploadInput.disabled = !!uploadRequest;
+    // Switching languages reloads the document. Preserve a queued transfer.
+    document.getElementById("visitor-language").disabled = !!uploadRequest || !!selectedUploads.length;
     uploadProgress.hidden = !uploadRequest;
     var total = 0;
     selectedUploads.forEach(function (file, index) {
@@ -706,7 +716,7 @@
       var remove = el("button");
       remove.type = "button";
       remove.appendChild(icon("close"));
-      remove.setAttribute("aria-label", "Quitar " + file.name);
+      remove.setAttribute("aria-label", tr("Quitar ") + file.name);
       remove.disabled = !!uploadRequest;
       remove.addEventListener("click", function () {
         selectedUploads.splice(index, 1);
@@ -722,7 +732,7 @@
     document.getElementById("upload-actions").hidden = !selectedUploads.length;
     document.getElementById("upload-start").disabled = !!uploadRequest || !selectedUploads.length || tooLarge;
     document.getElementById("upload-cancel").hidden = !uploadRequest;
-    if (tooLarge) uploadFeedback("El envío supera los " + publicOptions.maxUploadMB + " MB. Quita archivos para continuar.", "error");
+    if (tooLarge) uploadFeedback(tr("El envío supera los ") + publicOptions.maxUploadMB + tr(" MB. Quita archivos para continuar."), "error");
     else if (!uploadRequest) uploadFeedback("");
   }
 
@@ -730,7 +740,7 @@
     if (uploadRequest || uploadSection.hidden || !files.length) return;
     showMessage("");
     if (selectedUploads.length + files.length > 64) {
-      uploadFeedback("No se han añadido los archivos. El máximo por envío es de 64 archivos.", "error");
+      uploadFeedback(tr("No se han añadido los archivos. El máximo por envío es de 64 archivos."), "error");
       return;
     }
     selectedUploads = selectedUploads.concat(Array.from(files));
@@ -758,7 +768,7 @@
         var entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
         return entry && entry.isDirectory;
       });
-      if (hasDirectory) uploadFeedback("Solo se admiten archivos. Comprime las carpetas en ZIP antes de añadirlas.", "error");
+      if (hasDirectory) uploadFeedback(tr("Solo se admiten archivos. Comprime las carpetas en ZIP antes de añadirlas."), "error");
       else queueFiles(event.dataTransfer.files);
     });
   });
@@ -776,14 +786,14 @@
     var xhr = new XMLHttpRequest();
     uploadRequest = xhr;
     uploadProgress.value = 0;
-    uploadFeedback("Enviando…");
+    uploadFeedback(tr("Enviando…"));
     paintUploads();
     xhr.open("POST", BASE + "/upload");
     xhr.withCredentials = true;
     xhr.upload.addEventListener("progress", function (event) {
       if (!event.lengthComputable) return;
       uploadProgress.value = Math.floor(event.loaded / event.total * 100);
-      uploadFeedback(uploadProgress.value === 100 ? "Guardando…" : "Enviando… " + uploadProgress.value + "%");
+      uploadFeedback(uploadProgress.value === 100 ? tr("Guardando…") : tr("Enviando… ") + uploadProgress.value + "%");
     });
     function finish(message, kind) {
       uploadRequest = null;
@@ -796,17 +806,17 @@
       if (xhr.status >= 200 && xhr.status < 300 && data && data.ok === true) {
         var count = selectedUploads.length;
         selectedUploads = [];
-        finish("Envío completado", "success");
+        finish(tr("Envío completado"), "success");
         // Al actualizar la lista, la confirmación puede quedar fuera de la vista.
-        showMessage(count + " " + plural(count, "archivo enviado", "archivos enviados"));
+        showMessage(count + " " + plural(count, tr("archivo enviado"), tr("archivos enviados")));
         load(true);
       } else {
-        finish(errorText(reason(data, "No se completó el envío (HTTP " + xhr.status + ").")), "error");
+        finish(errorText(reason(data, tr("No se completó el envío (HTTP ") + xhr.status + ").")), "error");
         if ([401, 403, 410].includes(xhr.status)) load(true);
       }
     });
-    xhr.addEventListener("error", function () { finish("Se ha interrumpido la conexión. Puedes volver a intentarlo.", "error"); });
-    xhr.addEventListener("abort", function () { finish("Envío cancelado"); });
+    xhr.addEventListener("error", function () { finish(tr("Se ha interrumpido la conexión. Puedes volver a intentarlo."), "error"); });
+    xhr.addEventListener("abort", function () { finish(tr("Envío cancelado")); });
     xhr.send(payload);
   });
 
@@ -828,7 +838,7 @@
       var data = result.data;
       if (gateTitles[data.status]) { renderGate(data); return; }
       if (!result.ok || data.status !== "allowed") {
-        throw new Error(reason(data, "No se pudo comprobar el acceso (HTTP " + result.code + ")."));
+        throw new Error(reason(data, tr("No se pudo comprobar el acceso (HTTP ") + result.code + ")."));
       }
       accessState = data;
       lastGate = "";
@@ -841,7 +851,7 @@
           return;
         }
         if (!response.ok || !Array.isArray(manifest.files)) {
-          throw new Error(reason(manifest, "No se pudo cargar la lista (HTTP " + response.code + ")."));
+          throw new Error(reason(manifest, tr("No se pudo cargar la lista (HTTP ") + response.code + ")."));
         }
         showHint(false);
         var signature = JSON.stringify(manifest);
@@ -923,7 +933,7 @@
     requestJSON(checkURL).then(function (result) {
       if (stopped || accessState.status !== "allowed") return;
       if (!result.ok || result.data.ok !== true) {
-        showMessage(errorText(reason(result.data, "No se pudo iniciar la descarga (HTTP " + result.code + ").")), true);
+        showMessage(errorText(reason(result.data, tr("No se pudo iniciar la descarga (HTTP ") + result.code + ").")), true);
         if ([401, 403, 404, 409, 410].includes(result.code)) load(true);
         return;
       }
@@ -938,9 +948,9 @@
       download.click();
       document.body.removeChild(download);
       if (row) flash(row);
-      else showMessage("Descarga del ZIP iniciada");
+      else showMessage(tr("Descarga del ZIP iniciada"));
     }).catch(function (error) {
-      showMessage(errorText(error.message || "No se pudo comprobar la descarga."), true);
+      showMessage(errorText(error.message || tr("No se pudo comprobar la descarga.")), true);
     }).finally(function () {
       delete link.dataset.downloadBusy;
       link.removeAttribute("aria-busy");

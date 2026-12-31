@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/app"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/i18n"
 )
 
 // desktopBridge implements app.Native against Wails. It is created before the
@@ -24,7 +25,8 @@ type desktopBridge struct {
 	window *application.WebviewWindow
 	core   *app.App
 
-	tray *trayHandles
+	tray        *trayHandles
+	approvalURL string
 }
 
 // adoptTray hands the bridge the menu items it keeps in sync.
@@ -48,6 +50,21 @@ func (d *desktopBridge) parts() (*application.App, *application.WebviewWindow) {
 	return d.wails, d.window
 }
 
+func (d *desktopBridge) HandlesAccessRequests() bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.tray != nil
+}
+
+func (d *desktopBridge) text(key string) string {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	if d.core == nil {
+		return key
+	}
+	return i18n.Text(d.core.Access.Settings().Language, key)
+}
+
 // PickFiles opens the native multi-file picker.
 func (d *desktopBridge) PickFiles() ([]string, error) {
 	wails, window := d.parts()
@@ -58,7 +75,7 @@ func (d *desktopBridge) PickFiles() ([]string, error) {
 	dialog := wails.Dialog.OpenFile().
 		CanChooseFiles(true).
 		CanChooseDirectories(false).
-		SetTitle("Elige los archivos que quieres compartir")
+		SetTitle(d.text("Elige los archivos que quieres compartir"))
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}
@@ -80,7 +97,7 @@ func (d *desktopBridge) PickFolder() (string, error) {
 	dialog := wails.Dialog.OpenFile().
 		CanChooseFiles(false).
 		CanChooseDirectories(true).
-		SetTitle("Elige la carpeta que quieres compartir")
+		SetTitle(d.text("Elige la carpeta que quieres compartir"))
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}
@@ -95,7 +112,7 @@ func (d *desktopBridge) PickUploadFolder() (string, error) {
 		return "", nil
 	}
 	dialog := wails.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).
-		SetTitle("Dónde guardar los archivos recibidos")
+		SetTitle(d.text("Dónde guardar los archivos recibidos"))
 	if window != nil {
 		dialog.AttachToWindow(window)
 	}

@@ -69,6 +69,7 @@ func run() error {
 		return err
 	}
 	defer ui.Close()
+	desktop.approvalURL = uiURL + "approval?t=" + uiToken
 
 	wails := application.New(application.Options{
 		Name:        appName,

@@ -2,11 +2,12 @@
 #include "tray_native_darwin.h"
 
 extern void fteTrayAction(int action);
+extern void fteTrayRespond(char *requestID, int accept);
 extern void fteTrayDrop(char *payload);
 
 static NSStatusItem *item;
 static NSMenuItem *contentItem, *activityItem, *copyItem, *localItem, *openItem, *startItem, *stopItem;
-static NSImage *idleIcon, *preparingIcon, *liveIcon, *dropIcon, *copiedIcon, *errorIcon;
+static NSImage *idleIcon, *preparingIcon, *liveIcon, *requestIcon, *dropIcon, *copiedIcon, *errorIcon;
 
 typedef NS_ENUM(NSInteger, FTEIndicator) {
     FTEIndicatorNone, FTEIndicatorPreparing, FTEIndicatorLive
@@ -128,10 +129,41 @@ static NSImage *symbol(NSString *name) {
 }
 @end
 
+static NSDictionary *labels, *approval;
+static NSMenuItem *approvalItem;
+static NSPopover *popover;
+static NSTextField *requestTitle, *requestName, *requestIP;
+static NSButton *acceptButton, *rejectButton;
+static NSTimeInterval lastDecision;
+
+static NSString *localized(NSString *key) { return labels[key] ?: key; }
+
+static NSDictionary *readPayload(const char *json) {
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    return [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+}
+
 @interface FTETrayController : NSObject
+- (void)showApproval:(id)sender;
+- (void)respond:(NSButton *)sender;
 - (void)activate:(NSMenuItem *)sender;
 @end
 @implementation FTETrayController
+- (void)showApproval:(id)sender {
+    if (!approvalItem.hidden && !popover.shown) {
+        [popover showRelativeToRect:item.button.bounds ofView:item.button preferredEdge:NSRectEdgeMinY];
+    }
+}
+- (void)respond:(NSButton *)sender {
+    // A queued click must never be reassigned to the next visitor.
+    if (!sender.enabled || ![sender.identifier isEqualToString:approval[@"ID"]] ||
+        (sender != acceptButton && sender != rejectButton)) return;
+    if (NSProcessInfo.processInfo.systemUptime - lastDecision < NSEvent.doubleClickInterval) return;
+    lastDecision = NSProcessInfo.processInfo.systemUptime;
+    acceptButton.enabled = rejectButton.enabled = NO;
+    [popover close];
+    fteTrayRespond((char *)sender.identifier.UTF8String, sender == acceptButton);
+}
 - (void)activate:(NSMenuItem *)sender { fteTrayAction((int)sender.tag); }
 @end
 
@@ -143,6 +175,7 @@ static NSMenuItem *addAction(NSMenu *menu, NSString *title, NSString *icon, NSIn
     entry.image = symbol(icon);
     entry.target = controller;
     entry.tag = action;
+    entry.representedObject = title;
     return entry;
 }
 
@@ -155,6 +188,7 @@ void fteTrayCreate(const void *bytes, size_t length) {
     idleIcon = trayImage(image, 22, FTEIndicatorNone);
     preparingIcon = trayImage(image, 22, FTEIndicatorPreparing);
     liveIcon = trayImage(image, 22, FTEIndicatorLive);
+    requestIcon = trayImage(symbol(@"person.crop.circle.badge.questionmark") ?: symbol(@"person.crop.circle"), 20, FTEIndicatorNone);
     dropIcon = trayImage(symbol(@"plus.circle.fill"), 19, FTEIndicatorNone);
     copiedIcon = trayImage(symbol(@"checkmark.circle.fill"), 19, FTEIndicatorNone);
     errorIcon = trayImage(symbol(@"exclamationmark.triangle.fill"), 18, FTEIndicatorNone);
@@ -168,6 +202,10 @@ void fteTrayCreate(const void *bytes, size_t length) {
 
     NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"File Transfer Easy"] autorelease];
     menu.autoenablesItems = NO;
+    approvalItem = [menu addItemWithTitle:@"" action:@selector(showApproval:) keyEquivalent:@""];
+    approvalItem.target = controller;
+    approvalItem.image = symbol(@"person.crop.circle.badge.questionmark");
+    approvalItem.hidden = YES;
     contentItem = [menu addItemWithTitle:@"Sin archivos" action:nil keyEquivalent:@""];
     activityItem = [menu addItemWithTitle:@"Listo" action:nil keyEquivalent:@""];
     contentItem.enabled = activityItem.enabled = NO;
@@ -187,6 +225,79 @@ void fteTrayCreate(const void *bytes, size_t length) {
     fteTrayUpdate("Sin archivos", "Listo", 0);
 }
 
+void fteTrayLabels(const char *json) {
+    [labels release];
+    labels = [readPayload(json) copy];
+    for (NSMenuItem *entry in item.menu.itemArray) {
+        if (entry.representedObject) entry.title = localized(entry.representedObject);
+    }
+    item.button.accessibilityHelp = localized(@"Arrastra archivos o carpetas aquí para compartirlos.");
+}
+
+static NSTextField *approvalLabel(NSView *view, CGFloat y, CGFloat size, CGFloat weight) {
+    NSTextField *label = [NSTextField labelWithString:@""];
+    label.frame = NSMakeRect(14, y, 332, 24);
+    label.font = [NSFont systemFontOfSize:size weight:weight];
+    label.alignment = NSTextAlignmentCenter;
+    label.lineBreakMode = NSLineBreakByTruncatingTail;
+    [view addSubview:label];
+    return label;
+}
+
+static NSButton *approvalButton(NSView *view, NSString *requestID) {
+    NSButton *button = [NSButton buttonWithTitle:@"" target:controller action:@selector(respond:)];
+    button.identifier = requestID;
+    button.bezelStyle = NSBezelStyleRounded;
+    button.controlSize = NSControlSizeLarge;
+    [view addSubview:button];
+    return button;
+}
+
+void fteTrayApproval(const char *json) {
+    NSDictionary *next = readPayload(json);
+    BOOL fresh = ![next[@"ID"] isEqualToString:approval[@"ID"]];
+    [approval release];
+    approval = [next copy];
+    if (fresh) {
+        [popover close];
+        [popover release];
+        popover = nil;
+    }
+    approvalItem.hidden = [approval[@"ID"] length] == 0;
+    if (approvalItem.hidden) return;
+    if (!popover) {
+        popover = [[NSPopover alloc] init];
+        popover.animates = NO;
+        popover.behavior = NSPopoverBehaviorTransient;
+        NSViewController *vc = [[[NSViewController alloc] init] autorelease];
+        NSView *view = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 360, 152)] autorelease];
+        vc.view = view;
+        popover.contentViewController = vc;
+        requestTitle = approvalLabel(view, 112, 14, NSFontWeightSemibold);
+        requestName = approvalLabel(view, 86, 16, NSFontWeightMedium);
+        requestIP = approvalLabel(view, 63, 13, NSFontWeightRegular);
+        requestIP.baseWritingDirection = NSWritingDirectionLeftToRight;
+        acceptButton = approvalButton(view, approval[@"ID"]);
+        rejectButton = approvalButton(view, approval[@"ID"]);
+        acceptButton.bezelColor = NSColor.controlAccentColor;
+    }
+    BOOL rtl = [approval[@"Direction"] isEqualToString:@"rtl"];
+    requestTitle.stringValue = approval[@"Title"];
+    requestName.stringValue = approval[@"Name"];
+    requestName.toolTip = approval[@"Name"];
+    requestIP.stringValue = approval[@"IP"];
+    BOOL named = requestName.stringValue.length > 0;
+    requestIP.font = [NSFont monospacedSystemFontOfSize:named ? 12 : 14 weight:NSFontWeightRegular];
+    requestIP.textColor = named ? NSColor.secondaryLabelColor : NSColor.labelColor;
+    [requestIP setFrameOrigin:NSMakePoint(14, named ? 63 : 76)];
+    acceptButton.title = approval[@"Accept"];
+    rejectButton.title = approval[@"Reject"];
+    acceptButton.frame = NSMakeRect(rtl ? 14 : 182, 12, 164, 40);
+    rejectButton.frame = NSMakeRect(rtl ? 182 : 14, 12, 164, 40);
+    approvalItem.title = [NSString stringWithFormat:@"%@ · %@", approval[@"Title"], approval[@"IP"]];
+    if (fresh) [controller showApproval:nil];
+}
+
 void fteTrayUpdate(const char *content, const char *activity, int state) {
     contentItem.title = [NSString stringWithUTF8String:content];
     activityItem.title = [NSString stringWithUTF8String:activity];
@@ -194,15 +305,19 @@ void fteTrayUpdate(const char *content, const char *activity, int state) {
     openItem.enabled = (state & (FTETrayLive | FTETrayCopyLocal)) != 0;
     localItem.hidden = !(state & FTETrayCopyLocal);
     startItem.hidden = !(state & FTETrayStart);
-    startItem.title = state & FTETrayError ? @"Reintentar" : @"Compartir";
+    startItem.title = localized(state & FTETrayError ? @"Reintentar" : @"Compartir");
     stopItem.hidden = !(state & FTETrayStop);
-    stopItem.title = state & FTETrayPreparing ? @"Cancelar preparación" : @"Dejar de compartir";
+    stopItem.title = localized(state & FTETrayPreparing ? @"Cancelar preparación" : @"Dejar de compartir");
 
     NSString *description = [NSString stringWithFormat:@"%@ · %@", contentItem.title, activityItem.title];
     item.button.accessibilityValue = description;
-    drop.toolTip = [NSString stringWithFormat:@"File Transfer Easy\n%@\n%@", description, item.button.accessibilityHelp];
+    drop.toolTip = approvalItem.hidden
+        ? [NSString stringWithFormat:@"File Transfer Easy\n%@\n%@", description, item.button.accessibilityHelp]
+        : approvalItem.title;
     // A LAN fallback can be ready while the public URL is still being verified.
-    drop.statusIcon = state & FTETrayPreparing ? preparingIcon : (openItem.enabled ? liveIcon : idleIcon);
+    drop.statusIcon = approvalItem.hidden
+        ? (state & FTETrayPreparing ? preparingIcon : (openItem.enabled ? liveIcon : idleIcon))
+        : requestIcon;
     [drop refreshIcon];
 }
 

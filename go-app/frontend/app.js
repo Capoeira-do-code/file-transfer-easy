@@ -7,6 +7,9 @@
 (function () {
   'use strict';
 
+  var tr = window.fteText || function (text) { return text; };
+  var locale = document.documentElement.lang || 'es';
+
   var TOKEN = String(window.__FTE_TOKEN__ || '');
   var SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -53,7 +56,7 @@
 
   function nfmt(n) {
     n = Number(n) || 0;
-    try { return n.toLocaleString('es-ES'); } catch (e) { return String(n); }
+    try { return n.toLocaleString(locale); } catch (e) { return String(n); }
   }
   function plural(n, one, many) { return Number(n) === 1 ? one : many; }
 
@@ -63,7 +66,7 @@
     while (b >= 1024 && i < UNITS.length - 1) { b /= 1024; i += 1; }
     var dec = i === 0 ? 0 : (b < 10 ? 1 : 0);
     var s;
-    try { s = b.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+    try { s = b.toLocaleString(locale, { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
     catch (e) { s = b.toFixed(dec); }
     return s + ' ' + UNITS[i];
   }
@@ -72,7 +75,7 @@
     if (!iso) return '';
     var d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    try { return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }
+    try { return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }); }
     catch (e) { return ''; }
   }
 
@@ -142,12 +145,12 @@
       body: JSON.stringify(body || {})
     }).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (data) {
-        if (!res.ok) return { ok: false, error: (data && data.error) || ('HTTP ' + res.status) };
-        if (data && data.ok === false) return { ok: false, error: data.error || 'La acción no se pudo completar' };
+        if (!res.ok) return { ok: false, error: (data && tr(data.error)) || ('HTTP ' + res.status) };
+        if (data && data.ok === false) return { ok: false, error: tr(data.error) || tr('La acción no se pudo completar') };
         return { ok: true, data: data };
       });
     }).catch(function (error) {
-      return { ok: false, error: 'No se pudo conectar con la aplicación' + (error && error.message ? ': ' + error.message : '') };
+      return { ok: false, error: tr('No se pudo conectar con la aplicación') + (error && error.message ? ': ' + error.message : '') };
     });
   }
 
@@ -178,7 +181,7 @@
 
     var x = el('button', 'iconbtn');
     x.type = 'button';
-    x.setAttribute('aria-label', 'Cerrar aviso');
+    x.setAttribute('aria-label', tr('Cerrar aviso'));
     x.appendChild(icon('x'));
     x.addEventListener('click', function () { dismiss(t); });
     t.appendChild(x);
@@ -257,9 +260,9 @@
     live: 'ok', error: 'danger'
   };
   var FALLBACK_STATUS = {
-    idle: 'Listo', preparing: 'Preparando…', installing: 'Preparando la conexión…',
-    starting: 'Conectando…', checking: 'Verificando…', live: 'Compartiendo', stopping: 'Deteniendo…',
-    stopped: 'Detenido', error: 'Error'
+    idle: tr('Listo'), preparing: tr('Preparando…'), installing: tr('Preparando la conexión…'),
+    starting: tr('Conectando…'), checking: tr('Verificando…'), live: tr('Compartiendo'), stopping: tr('Deteniendo…'),
+    stopped: tr('Detenido'), error: tr('Error')
   };
   var BUSY_SHARE = { preparing: 1, installing: 1, starting: 1, checking: 1, live: 1, stopping: 1 };
   var shareActionBusy = false;
@@ -275,16 +278,16 @@
     if (share.status === 'checking') {
       var provider = providerInfo(share.provider);
       attr($('#time-elapsed'), 'title', share.provider === 'cloudflare'
-        ? 'Tiempo transcurrido. La comprobación de Cloudflare dura hasta 15 minutos.' : 'Tiempo transcurrido');
-      txt(E.linkTitle, provider ? (elapsed < 30 ? 'Publicando con ' : 'Esperando a ') + provider.name : 'Publicando enlace');
+        ? tr('Tiempo transcurrido. La comprobación de Cloudflare dura hasta 15 minutos.') : tr('Tiempo transcurrido'));
+      txt(E.linkTitle, provider ? (elapsed < 30 ? tr('Publicando con ') : tr('Esperando a ')) + provider.name : tr('Publicando enlace'));
       if (elapsed < 30) {
-        txt(E.linkDescription, 'El túnel está conectado. Estamos verificando la dirección pública.');
+        txt(E.linkDescription, tr('El túnel está conectado. Estamos verificando la dirección pública.'));
       } else {
-        var checking = share.provider === 'cloudflare' && !share.checkingRoute ? 'La dirección aún no aparece en el DNS.' : 'Estamos comprobando el enlace.';
-        txt(E.linkDescription, checking + (canSwitch(share) ? ' Puedes esperar o cambiar de proveedor.' : ''));
+        var checking = share.provider === 'cloudflare' && !share.checkingRoute ? tr('La dirección aún no aparece en el DNS.') : tr('Estamos comprobando el enlace.');
+        txt(E.linkDescription, checking + (canSwitch(share) ? tr(' Puedes esperar o cambiar de proveedor.') : ''));
       }
     } else if (elapsed >= 30 && canSwitch(share)) {
-      txt(E.linkDescription, 'La conexión sigue en curso. Puedes esperar o cambiar de proveedor.');
+      txt(E.linkDescription, tr('La conexión sigue en curso. Puedes esperar o cambiar de proveedor.'));
     }
   }
 
@@ -302,43 +305,43 @@
     var provider = !local && providerInfo(share.provider);
     var hasItems = state.items && state.items.length;
     var readyMessage = local
-      ? 'Solo en esta red. El enlace usa HTTP sin cifrado.'
-      : 'Mantén la aplicación abierta mientras compartes.';
-    if (provider) readyMessage = 'El tráfico pasa por ' + provider.name + '. Mantén la aplicación abierta.';
-    if (!local && !hasItems && settings.uploadsEnabled) readyMessage = 'Comparte el enlace para recibir archivos' + (provider ? ' a través de ' + provider.name : '') + '.';
+      ? tr('Solo en esta red. El enlace usa HTTP sin cifrado.')
+      : tr('Mantén la aplicación abierta mientras compartes.');
+    if (provider) readyMessage = tr('El tráfico pasa por ') + provider.name + '. ' + tr('Mantén la aplicación abierta mientras compartes.');
+    if (!local && !hasItems && settings.uploadsEnabled) readyMessage = tr('Comparte el enlace para recibir archivos') + (provider ? tr(' a través de ') + provider.name : '') + '.';
 
     if (E.statusPill.className !== 'statuspill is-' + tone) {
       E.statusPill.className = 'statuspill is-' + tone;
     }
-    txt(E.statusText, share.statusText || FALLBACK_STATUS[status] || status);
+    txt(E.statusText, tr(share.statusText) || FALLBACK_STATUS[status] || status);
     show(E.statusPill, live);
     cls(E.linkcard, 'is-live', live);
     cls(E.linkcard, 'is-waiting', preparing);
     show(E.urlText, live);
     var error = status === 'error';
     var stopping = status === 'stopping';
-    var errorHint = share.lanUrl ? 'El enlace local sigue disponible en tu red.' : '';
+    var errorHint = share.lanUrl ? tr('El enlace local sigue disponible en tu red.') : '';
     if (error && provider && share.lanUrl) {
-      errorHint = 'El enlace local sigue activo. Si reintentas con ' + preferredProvider(settings).name + ', se renovarán ambos enlaces.';
+      errorHint = tr('El enlace local sigue activo. Si reintentas con ') + preferredProvider(settings).name + tr(', se renovarán ambos enlaces.');
     }
-    var linkTitle = local ? 'Enlace local' : 'Enlace público';
-    var displayTitle = 'Enlace desactivado';
+    var linkTitle = local ? tr('Enlace local') : tr('Enlace público');
+    var displayTitle = tr('Enlace desactivado');
     if (live) displayTitle = linkTitle;
-    else if (status === 'installing') displayTitle = provider ? 'Preparando ' + provider.name : 'Preparando la conexión';
-    else if (status === 'starting') displayTitle = provider ? 'Conectando con ' + provider.name : 'Conectando';
-    else if (preparing) displayTitle = 'Preparando enlace';
-    else if (error) displayTitle = provider ? 'Enlace de ' + provider.name + ' no disponible' : 'No se pudo crear el enlace';
-    else if (stopping) displayTitle = 'Cerrando enlace';
+    else if (status === 'installing') displayTitle = provider ? tr('Preparando ') + provider.name : tr('Preparando la conexión');
+    else if (status === 'starting') displayTitle = provider ? tr('Conectando con ') + provider.name : tr('Conectando');
+    else if (preparing) displayTitle = tr('Preparando enlace');
+    else if (error) displayTitle = provider ? tr('Enlace de ') + provider.name + tr(' no disponible') : tr('No se pudo crear el enlace');
+    else if (stopping) displayTitle = tr('Cerrando enlace');
     txt(E.linkTitle, displayTitle);
-    txt(E.linkDescription, live ? readyMessage : status === 'installing' ? 'Descargando el componente de conexión.' :
-      preparing ? 'Comprobando la conexión.' : stopping ? 'Deteniendo las transferencias…' :
+    txt(E.linkDescription, live ? readyMessage : status === 'installing' ? tr('Descargando el componente de conexión.') :
+      preparing ? tr('Comprobando la conexión.') : stopping ? tr('Deteniendo las transferencias…') :
       error ? errorHint :
-      'Pulsa «Compartir» para crear un enlace nuevo.');
+      tr('Pulsa «Compartir» para crear un enlace nuevo.'));
     show(E.linkDescription, !!E.linkDescription.textContent);
     show($('#link-progress'), preparing && !local);
     show($('#time-elapsed'), preparing);
     if (preparing) {
-      if (!checking) attr($('#time-elapsed'), 'title', 'Tiempo transcurrido');
+      if (!checking) attr($('#time-elapsed'), 'title', tr('Tiempo transcurrido'));
       if (pendingAttempt !== share.attempt) pendingStart = 0;
       pendingAttempt = share.attempt;
       pendingStart = Date.parse(share.preparingSince) || pendingStart || Date.now();
@@ -356,7 +359,7 @@
     show(E.btnCopy, live);
     show(E.btnOpen, live);
     show(E.btnToggle, !error || !!share.lanUrl);
-    attr(E.btnOpen, 'title', 'Abrir ' + linkTitle.toLowerCase());
+    attr(E.btnOpen, 'title', tr('Abrir ') + linkTitle.toLowerCase());
     txt(E.urlText, live ? share.url : '');
     attr(E.urlText, 'title', live ? share.url : null);
 
@@ -365,7 +368,7 @@
     paintCopy();
 
     /* since */
-    var sinceText = live && share.since ? 'desde las ' + hhmm(share.since) : '';
+    var sinceText = live && share.since ? tr('desde las ') + hhmm(share.since) : '';
     show(E.since, !!sinceText);
     txt(E.since, sinceText);
 
@@ -373,34 +376,34 @@
     var lan = local || stopping ? '' : share.lanUrl || '';
     if (lan !== selectedLocalQR) selectedLocalQR = '';
     cls(E.linkcard, 'has-local-option', !!lan && !live);
-    txt($('#lan-label'), !live ? 'Red local disponible' : 'Red local');
+    txt($('#lan-label'), !live ? tr('Red local disponible') : tr('Red local'));
     show($('#btn-network-qr'), !!lan && live);
-    txt($('#btn-network-qr'), selectedLocalQR ? 'Ver QR público' : 'Ver QR local');
+    txt($('#btn-network-qr'), selectedLocalQR ? tr('Ver QR público') : tr('Ver QR local'));
     show(E.lanLine, !!lan);
     show(E.linkFoot, !!lan);
     txt(E.lanUrl, lan);
     attr(E.lanLine, 'title', lan || null);
 
     /* error */
-    var err = status === 'error' ? (share.error || 'No se pudo iniciar el túnel') : '';
+    var err = status === 'error' ? (tr(share.error) || tr('No se pudo iniciar el túnel')) : '';
     show(E.shareError, !!err);
     txt(E.shareErrorText, err);
 
     /* toggle */
     var sharing = !!BUSY_SHARE[status] || (error && !!lan);
-    txt($('.btn-label', E.btnToggle), preparing ? 'Cancelar' : sharing ? 'Dejar de compartir' : 'Compartir');
+    txt($('.btn-label', E.btnToggle), preparing ? tr('Cancelar') : sharing ? tr('Dejar de compartir') : tr('Compartir'));
     E.btnToggle.dataset.mode = sharing ? 'stop' : 'start';
     E.btnToggle.disabled = status === 'stopping' || shareActionBusy;
     $('#btn-retry').disabled = shareActionBusy;
-    attr($('#btn-retry'), 'title', provider ? 'Crear un enlace nuevo con ' + preferredProvider(settings).name +
-      (lan ? '. También se renovará el enlace local.' : '.') : null);
-    attr(E.btnToggle, 'aria-label', preparing ? 'Cancelar la preparación del enlace' : sharing ? 'Dejar de compartir' : 'Empezar a compartir');
+    attr($('#btn-retry'), 'title', provider ? tr('Crear un enlace nuevo con ') + preferredProvider(settings).name +
+      (lan ? tr(', se renovarán ambos enlaces.') : '.') : null);
+    attr(E.btnToggle, 'aria-label', preparing ? tr('Cancelar la preparación del enlace') : sharing ? tr('Dejar de compartir') : tr('Empezar a compartir'));
 
     if (qrFor !== share.url && copiedUntil) { copiedUntil = 0; paintCopy(); }
     var localQR = local || !!lan && (!live || !!selectedLocalQR);
     var qrURL = localQR && lan ? lan : live ? share.url : '';
-    txt($('#qr-caption'), localQR && !local ? 'QR local' : 'Ampliar QR');
-    attr(E.qrWrap, 'aria-label', localQR ? 'Ampliar QR de la red local' : 'Ampliar QR del enlace público');
+    txt($('#qr-caption'), localQR && !local ? tr('QR local') : tr('Ampliar QR'));
+    attr(E.qrWrap, 'aria-label', localQR ? tr('Ampliar QR de la red local') : tr('Ampliar QR del enlace público'));
     updateQR(qrURL, localQR);
     syncProviderDialog();
   }
@@ -408,8 +411,8 @@
   function paintCopy() {
     var copied = Date.now() < copiedUntil;
     cls(E.btnCopy, 'is-copied', copied);
-    txt(E.copyLabel, copied ? 'Copiado' : 'Copiar enlace');
-    attr(E.btnCopy, 'aria-label', copied ? 'Enlace copiado' : 'Copiar enlace');
+    txt(E.copyLabel, copied ? tr('Copiado') : tr('Copiar enlace'));
+    attr(E.btnCopy, 'aria-label', copied ? tr('Enlace copiado') : tr('Copiar enlace'));
   }
 
   function flashCopied() {
@@ -476,7 +479,7 @@
     var name = el('div', 'item-name');
     var meta = el('div', 'item-meta');
     var metaText = el('span', 'meta-text');
-    var tag = el('span', 'tag', 'no encontrado');
+    var tag = el('span', 'tag', tr('no encontrado'));
     tag.hidden = true;
     meta.appendChild(metaText);
     meta.appendChild(tag);
@@ -488,8 +491,8 @@
 
     var reveal = el('button', 'iconbtn iconbtn-sm');
     reveal.type = 'button';
-    reveal.setAttribute('aria-label', /Mac/i.test(navigator.userAgent || '') ? 'Mostrar en Finder' : 'Mostrar en el explorador de archivos');
-    reveal.title = 'Mostrar en el explorador de archivos';
+    reveal.setAttribute('aria-label', /Mac/i.test(navigator.userAgent || '') ? tr('Mostrar en Finder') : tr('Mostrar en el explorador de archivos'));
+    reveal.title = tr('Mostrar en el explorador de archivos');
     reveal.appendChild(icon('reveal'));
     reveal.addEventListener('click', function () {
       act('/api/items/reveal', { id: li.dataset.id });
@@ -497,21 +500,21 @@
 
     var remove = el('button', 'iconbtn iconbtn-sm is-danger');
     remove.type = 'button';
-    remove.setAttribute('aria-label', 'Quitar de la lista');
-    remove.title = 'Quitar de la lista';
+    remove.setAttribute('aria-label', tr('Quitar de la lista'));
+    remove.title = tr('Quitar de la lista');
     remove.appendChild(icon('x'));
     remove.addEventListener('click', function () {
       act('/api/items/remove', { ids: [li.dataset.id] });
     });
 
     var more = el('button', 'iconbtn iconbtn-sm');
-    more.type = 'button'; more.appendChild(icon('more')); more.title = 'Más opciones';
-    more.setAttribute('aria-label', 'Más opciones del archivo'); more.setAttribute('aria-haspopup', 'menu');
+    more.type = 'button'; more.appendChild(icon('more')); more.title = tr('Más opciones');
+    more.setAttribute('aria-label', tr('Más opciones del archivo')); more.setAttribute('aria-haspopup', 'menu');
     more.addEventListener('click', function () { openItemMenu(li.__item, more); });
     li.tabIndex = 0;
     li.addEventListener('contextmenu', function (event) { event.preventDefault(); openItemMenu(li.__item, li, event.clientX, event.clientY); });
     li.addEventListener('keydown', function (event) { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); openItemMenu(li.__item, li); } });
-    var protection = el('span', 'item-protection', 'Protegido'); protection.hidden = true;
+    var protection = el('span', 'item-protection', tr('Protegido')); protection.hidden = true;
     protection.insertBefore(icon('lock'), protection.firstChild);
     meta.appendChild(protection);
     li.__protection = protection;
@@ -533,7 +536,7 @@
 
     var bits = [d.sizeText || fmtBytes(d.size)];
     if (d.kind === 'folder') {
-      bits.push(nfmt(d.fileCount) + ' ' + plural(d.fileCount, 'archivo', 'archivos'));
+      bits.push(nfmt(d.fileCount) + ' ' + plural(d.fileCount, tr('archivo'), tr('archivos')));
     }
     txt(r.metaText, join(bits));
 
@@ -545,7 +548,7 @@
     syncList(E.itemsList, items, createItem, updateItem);
     show($('#drop-more'), items.length === 1);
     txt(E.itemsTotals, join([
-      nfmt(totals.files) + ' ' + plural(totals.files, 'archivo', 'archivos'),
+      nfmt(totals.files) + ' ' + plural(totals.files, tr('archivo'), tr('archivos')),
       totals.bytesText || fmtBytes(totals.bytes)
     ]));
   }
@@ -554,7 +557,7 @@
    *  transfers
    * ------------------------------------------------------------------ */
 
-  var TR_STATE = { done: 'Completada', cancelled: 'Cancelada', error: 'Error' };
+  var TR_STATE = { done: tr('Completada'), cancelled: tr('Cancelada'), error: tr('Error') };
 
   function createTransfer(d) {
     var li = el('li', 'tr');
@@ -562,15 +565,15 @@
     var top = el('div', 'tr-top');
     var kind = el('span', 'tr-kind');
     kind.appendChild(icon(d.kind === 'zip' ? 'archive' : d.kind === 'upload' ? 'tray' : 'download'));
-    kind.title = d.kind === 'upload' ? 'Recepción' : 'Descarga';
+    kind.title = d.kind === 'upload' ? tr('Recepción') : tr('Descarga');
     var name = el('span', 'tr-name');
     var ip = el('span', 'tr-ip mono');
     var pct = el('span', 'tr-pct');
 
     var cancel = el('button', 'iconbtn iconbtn-sm is-danger tr-cancel');
     cancel.type = 'button';
-    cancel.setAttribute('aria-label', 'Cancelar esta transferencia');
-    cancel.title = 'Cancelar';
+    cancel.setAttribute('aria-label', tr('Cancelar esta transferencia'));
+    cancel.title = tr('Cancelar');
     cancel.appendChild(icon('x'));
     cancel.addEventListener('click', function () {
       act('/api/transfers/cancel', { id: li.dataset.id });
@@ -614,7 +617,7 @@
 
     var p = Math.max(0, Math.min(100, Number(d.percent) || 0));
     txt(r.pct, active && !d.total ? (d.kind === 'zip' ? 'ZIP' : '') : Math.round(p) + '%');
-    attr(r.bar, 'aria-label', 'Transferencia de ' + (d.name || 'archivo'));
+    attr(r.bar, 'aria-label', tr('Transferencia de ') + (d.name || tr('archivo')));
     attr(r.bar, 'aria-valuenow', active && !d.total ? null : String(Math.round(status === 'done' ? 100 : p)));
     cls(r.bar, 'is-indeterminate', active && !d.total);
 
@@ -636,7 +639,7 @@
         d.etaText
       ]));
     } else {
-      txt(r.state, d.kind === 'upload' && status === 'done' ? 'Recibido' : TR_STATE[status] || status);
+      txt(r.state, d.kind === 'upload' && status === 'done' ? tr('Recibido') : TR_STATE[status] || status);
       txt(r.rest, ' · ' + fmtBytes(d.bytes));
     }
     attr(r.state, 'hidden', active ? '' : null);
@@ -647,7 +650,7 @@
     show(E.transfersEmpty, transfers.length === 0);
     var activeCount = 0;
     for (var i = 0; i < transfers.length; i++) if (transfers[i].status === 'active') activeCount++;
-    txt(E.trCount, activeCount ? activeCount + ' en curso' : String(transfers.length));
+    txt(E.trCount, activeCount ? activeCount + tr(' en curso') : String(transfers.length));
     return activeCount;
   }
 
@@ -663,7 +666,7 @@
     var body = el('div', 'vis-body');
     var top = el('div', 'vis-top');
     var ip = el('button', 'vis-ip visitor-name-button');
-    ip.type = 'button'; ip.title = 'Cambiar nombre';
+    ip.type = 'button'; ip.title = tr('Cambiar nombre');
     ip.addEventListener('click', function () { renameVisitor(li.__visitor); });
     var dot = el('span', 'onlinedot');
     top.appendChild(ip);
@@ -677,8 +680,8 @@
     var actions = el('div', 'row-actions');
     var forget = el('button', 'iconbtn iconbtn-sm is-danger');
     forget.type = 'button';
-    forget.setAttribute('aria-label', 'Olvidar este visitante');
-    forget.title = 'Olvidar visitante';
+    forget.setAttribute('aria-label', tr('Olvidar este visitante'));
+    forget.title = tr('Olvidar visitante');
     forget.appendChild(icon('user-minus'));
     forget.addEventListener('click', function () {
       act('/api/visitors/forget', { id: li.dataset.id });
@@ -703,14 +706,14 @@
     txt(r.avatar, initialsOf(d));
     li.__visitor = d;
     txt(r.ip, d.name || d.ip || '—');
-    txt(r.label, join([d.name ? d.ip : '', d.label || 'Visitante']));
-    attr(li.__block, 'aria-label', d.blocked ? 'Desbloquear visitante' : 'Bloquear visitante');
-    attr(li.__block, 'title', d.blocked ? 'Desbloquear' : 'Bloquear');
+    txt(r.label, join([d.name ? d.ip : '', d.label || tr('Visitante')]));
+    attr(li.__block, 'aria-label', d.blocked ? tr('Desbloquear visitante') : tr('Bloquear visitante'));
+    attr(li.__block, 'title', d.blocked ? tr('Desbloquear') : tr('Bloquear'));
     cls(li, 'is-blocked', !!d.blocked);
-    attr(li, 'title', join([d.label, d.ip, d.lastSeen ? 'visto a las ' + hhmm(d.lastSeen) : '']) || null);
+    attr(li, 'title', join([d.label, d.ip, d.lastSeen ? tr('visto a las ') + hhmm(d.lastSeen) : '']) || null);
     cls(r.dot, 'is-online', !!d.online);
-    attr(r.dot, 'title', d.online ? 'En línea' : 'Desconectado');
-    txt(r.stats, nfmt(d.downloads) + ' ' + plural(d.downloads, 'descarga', 'descargas') + '\n' + (d.bytesText || fmtBytes(d.bytes)));
+    attr(r.dot, 'title', d.online ? tr('En línea') : tr('Desconectado'));
+    txt(r.stats, nfmt(d.downloads) + ' ' + plural(d.downloads, tr('descarga'), tr('descargas')) + '\n' + (d.bytesText || fmtBytes(d.bytes)));
   }
 
   function renderVisitors(visitors) {
@@ -718,7 +721,7 @@
     show(E.visitorsEmpty, visitors.length === 0);
     var online = 0;
     for (var i = 0; i < visitors.length; i++) if (visitors[i].online) online++;
-    txt(E.viCount, online ? online + ' en línea' : String(visitors.length));
+    txt(E.viCount, online ? online + tr(' en línea') : String(visitors.length));
     return online;
   }
 
@@ -743,7 +746,7 @@
       var entry = log[i] || {};
       var line = el('div', 'logline lv-' + (entry.level || 'info'));
       line.appendChild(el('span', 'logline-time', entry.time || ''));
-      line.appendChild(el('span', 'logline-text', entry.text || ''));
+      line.appendChild(el('span', 'logline-text', tr(entry.text) || ''));
       frag.appendChild(line);
     }
     box.replaceChildren(frag);
@@ -796,14 +799,14 @@
     var downloads = stats.downloads || 0;
     var uploads = stats.uploads || 0;
     txt($('#session-bytes'), join([
-      downloads ? (stats.bytesText || fmtBytes(stats.bytes)) + ' enviados' : '',
-      uploads ? (stats.receivedBytesText || fmtBytes(stats.receivedBytes)) + ' recibidos' : ''
+      downloads ? '↑ ' + fmtBytes(stats.bytes) : '',
+      uploads ? '↓ ' + fmtBytes(stats.receivedBytes) : ''
     ]));
     txt($('#session-stats'), join([
-      nfmt(downloads) + ' ' + plural(downloads, 'descarga', 'descargas'),
-      uploads ? nfmt(uploads) + ' ' + plural(uploads, 'subida', 'subidas') : '',
-      nfmt(visitors.length) + ' ' + plural(visitors.length, 'visitante', 'visitantes'),
-      activeCount ? activeCount + ' en curso' : ''
+      nfmt(downloads) + ' ' + plural(downloads, tr('descarga'), tr('descargas')),
+      uploads ? nfmt(uploads) + ' ' + plural(uploads, tr('subida'), tr('subidas')) : '',
+      nfmt(visitors.length) + ' ' + plural(visitors.length, tr('visitante'), tr('visitantes')),
+      activeCount ? activeCount + tr(' en curso') : ''
     ]));
   }
 
@@ -838,10 +841,10 @@
 
   function paintClear() {
     cls(E.btnClear, 'btn-danger', clearArmed);
-    txt($('.btn-label', E.btnClear), clearArmed ? '¿Vaciar todo?' : 'Vaciar');
+    txt($('.btn-label', E.btnClear), clearArmed ? tr('¿Vaciar todo?') : tr('Vaciar'));
     attr(E.btnClear, 'aria-label', clearArmed
-      ? 'Confirmar: quitar todos los elementos'
-      : 'Quitar todos los elementos');
+      ? tr('Confirmar: quitar todos los elementos')
+      : tr('Quitar todos los elementos'));
   }
 
   function disarmClear() {
@@ -857,7 +860,7 @@
     });
 
     $('#btn-copy-local').addEventListener('click', function () {
-      act('/api/share/copy-local', null, 'Enlace local copiado');
+      act('/api/share/copy-local', null, tr('Enlace local copiado'));
     });
     $('#btn-network-qr').addEventListener('click', function () {
       selectedLocalQR = selectedLocalQR ? '' : state.share.lanUrl;
@@ -868,10 +871,10 @@
       $('#qr-big').src = qrObjectUrl;
       var isLocal = qrFor === state.share.lanUrl;
       if (isLocal && !(state.settings && state.settings.localOnly)) selectedLocalQR = qrFor;
-      txt($('#qr-title'), isLocal ? 'Compartir en la red local' : 'Abrir en otro dispositivo');
+      txt($('#qr-title'), isLocal ? tr('Compartir en la red local') : tr('Abrir en otro dispositivo'));
       txt($('#qr-hint'), isLocal
-        ? 'Escanea el código desde la misma red de confianza. El enlace usa HTTP sin cifrado.'
-        : 'Escanea el código con la cámara para abrir el enlace.');
+        ? tr('Escanea el código desde la misma red de confianza. El enlace usa HTTP sin cifrado.')
+        : tr('Escanea el código con la cámara para abrir el enlace.'));
       dialogOpen($('#qr-dialog'));
     });
     $('#qr-close').addEventListener('click', function () { dialogClose($('#qr-dialog')); });
@@ -1027,7 +1030,7 @@
       var files = Array.from(ev.dataTransfer.files);
       if (!files.length) return;
       if (!webview.postMessageWithAdditionalObjects) {
-        toast('Usa los botones para añadir archivos o actualiza WebView2.', 'error');
+        toast(tr('Usa los botones para añadir archivos o actualiza WebView2.'), 'error');
         return;
       }
       var position = Math.round(ev.clientX) + ':' + Math.round(ev.clientY);
@@ -1077,7 +1080,7 @@
       })
       .then(apply)
       .catch(function (error) {
-        toast('No se pudo cargar el estado de la aplicación' + (error && error.message ? ': ' + error.message : ''), 'error');
+        toast(tr('No se pudo cargar el estado de la aplicación') + (error && error.message ? ': ' + error.message : ''), 'error');
         if (!state || !state.settings) apply({ items: [] });
       });
   }
@@ -1095,7 +1098,7 @@
     theme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     try { localStorage.setItem('fte-theme', theme); } catch (e) {}
-    var label = theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+    var label = theme === 'dark' ? tr('Cambiar a tema claro') : tr('Cambiar a tema oscuro');
     attr($('#btn-theme'), 'aria-label', label);
     attr($('#btn-theme'), 'title', label);
   }
@@ -1120,9 +1123,9 @@
   /* The preference applies to future links. A switch only applies to the
      attempt the user saw, even if a tunnel becomes ready during the dialog. */
   var providers = [
-    { id: 'cloudflare', name: 'Cloudflare', detail: 'La publicación del enlace puede tardar varios minutos.' },
-    { id: 'pinggy', name: 'Pinggy', detail: 'Hasta 60 min. El aviso inicial puede mostrar tu IP pública.' },
-    { id: 'localhost.run', name: 'localhost.run', detail: 'Dirección temporal y ancho de banda compartido.' }
+    { id: 'cloudflare', name: 'Cloudflare', detail: tr('La publicación del enlace puede tardar varios minutos.') },
+    { id: 'pinggy', name: 'Pinggy', detail: tr('Hasta 60 min. El aviso inicial puede mostrar tu IP pública.') },
+    { id: 'localhost.run', name: 'localhost.run', detail: tr('Dirección temporal y ancho de banda compartido.') }
   ];
   var promptAttempt = '', seenAttempt = '', savingPrompt = null;
 
@@ -1168,17 +1171,17 @@
     var current = providerInfo(share.provider);
     var next = selectedProvider('provider-options');
     var failed = share.status === 'error';
-    var reason = 'Seguimos conectando con ' + current.name + '.';
-    if (failed) reason = 'El enlace de ' + current.name + ' no está disponible.';
+    var reason = tr('Seguimos conectando con ') + current.name + '.';
+    if (failed) reason = tr('El enlace de ') + current.name + tr(' no está disponible.');
     else if (share.status === 'checking') {
-      reason = share.provider === 'cloudflare' && !share.checkingRoute ? 'Cloudflare aún no ha publicado la dirección en el DNS.'
-        : 'Estamos comprobando el enlace de ' + current.name + '.';
+      reason = share.provider === 'cloudflare' && !share.checkingRoute ? tr('Cloudflare aún no ha publicado la dirección en el DNS.')
+        : tr('Estamos comprobando el enlace de ') + current.name + '.';
     }
-    txt($('#provider-reason'), reason + ' El cambio solo afectará a esta sesión.');
-    txt($('#provider-impact'), 'El tráfico pasará por ' + next.name + '.' +
-      (share.lanUrl ? ' Se conservará el enlace local.' : ''));
-    txt($('#provider-confirm-label'), shareActionBusy ? 'Cambiando…' : 'Probar ' + next.name);
-    txt($('#provider-cancel'), failed || shareActionBusy ? 'Cerrar' : 'Seguir esperando');
+    txt($('#provider-reason'), reason + tr(' El cambio solo afectará a esta sesión.'));
+    txt($('#provider-impact'), tr('El tráfico pasará por ') + next.name + '.' +
+      (share.lanUrl ? tr(' Se conservará el enlace local.') : ''));
+    txt($('#provider-confirm-label'), shareActionBusy ? tr('Cambiando…') : tr('Probar ') + next.name);
+    txt($('#provider-cancel'), failed || shareActionBusy ? tr('Cerrar') : tr('Seguir esperando'));
   }
   function closeProviderDialog() {
     if (!promptAttempt) return;
@@ -1275,7 +1278,7 @@
     input.maxLength = options.maxLength || 256;
     input.required = !!options.required;
     input.autocomplete = options.type === 'password' ? 'new-password' : 'off';
-    txt($('#edit-submit'), options.confirm || 'Guardar');
+    txt($('#edit-submit'), options.confirm || tr('Guardar'));
     cls($('#edit-submit'), 'btn-danger', !!options.destructive);
     inlineError($('#edit-error'), '');
     dialogOpen($('#edit-dialog'));
@@ -1284,10 +1287,10 @@
 
   function editItemPassword(item, remove) {
     openEdit({
-      title: remove ? 'Quitar contraseña' : item.protected ? 'Cambiar contraseña' : 'Proteger con contraseña',
-      description: remove ? 'Se podrá descargar «' + item.name + '» sin esta contraseña.' : item.name + (item.kind === 'folder' ? ' · La contraseña se aplica a los archivos de la carpeta.' : ''),
-      label: 'Nueva contraseña', type: 'password', input: !remove, required: !remove,
-      confirm: remove ? 'Quitar contraseña' : 'Guardar contraseña',
+      title: remove ? tr('Quitar contraseña') : item.protected ? tr('Cambiar contraseña') : tr('Proteger con contraseña'),
+      description: remove ? tr('Se podrá descargar «') + item.name + tr('» sin esta contraseña.') : item.name + (item.kind === 'folder' ? tr(' · La contraseña se aplica a los archivos de la carpeta.') : ''),
+      label: tr('Nueva contraseña'), type: 'password', input: !remove, required: !remove,
+      confirm: remove ? tr('Quitar contraseña') : tr('Guardar contraseña'),
       submit: function (value) { return post('/api/items/password', { id: item.id, password: remove ? '' : value }); }
     });
   }
@@ -1306,11 +1309,11 @@
       button.addEventListener('click', function () { closeItemMenu(true); action(); });
       menu.appendChild(button);
     }
-    option('Mostrar en el explorador', function () { refreshAction('/api/items/reveal', { id: item.id }); });
-    option(item.protected ? 'Cambiar contraseña…' : 'Proteger con contraseña…', function () { editItemPassword(item, false); });
-    if (item.protected) option('Quitar contraseña…', function () { editItemPassword(item, true); });
+    option(tr('Mostrar en el explorador'), function () { refreshAction('/api/items/reveal', { id: item.id }); });
+    option(item.protected ? tr('Cambiar contraseña…') : tr('Proteger con contraseña…'), function () { editItemPassword(item, false); });
+    if (item.protected) option(tr('Quitar contraseña…'), function () { editItemPassword(item, true); });
     menu.appendChild(el('hr'));
-    option('Quitar de la lista', function () { refreshAction('/api/items/remove', { ids: [item.id] }); }, true);
+    option(tr('Quitar de la lista'), function () { refreshAction('/api/items/remove', { ids: [item.id] }); }, true);
     show(menu, true);
     var rect = anchor.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(x == null ? rect.right - 230 : x, window.innerWidth - menu.offsetWidth - 8)) + 'px';
@@ -1319,17 +1322,17 @@
   }
 
   function renameVisitor(visitor) {
-    openEdit({ title: 'Nombre del visitante', description: visitor.ip, label: 'Nombre',
+    openEdit({ title: tr('Nombre del visitante'), description: visitor.ip, label: tr('Nombre'),
       value: visitor.name || '', maxLength: 80,
       submit: function (name) { return post('/api/visitors/name', { ip: visitor.ip, name: name.trim() }); }
     });
   }
   function blockVisitor(visitor) {
-    return refreshAction('/api/visitors/block', { ip: visitor.ip, blocked: !visitor.blocked }, visitor.blocked ? 'Visitante desbloqueado' : 'Visitante bloqueado');
+    return refreshAction('/api/visitors/block', { ip: visitor.ip, blocked: !visitor.blocked }, visitor.blocked ? tr('Visitante desbloqueado') : tr('Visitante bloqueado'));
   }
   function deleteHistory(visitor) {
-    openEdit({ title: 'Borrar del historial', description: 'Se borrará el registro de ' + (visitor.name || visitor.ip) + '.', input: false,
-      confirm: 'Borrar historial', destructive: true,
+    openEdit({ title: tr('Borrar del historial'), description: tr('Se borrará el registro de ') + (visitor.name || visitor.ip) + '.', input: false,
+      confirm: tr('Borrar historial'), destructive: true,
       submit: function () { return post('/api/history/delete', { ip: visitor.ip }); }
     });
   }
@@ -1359,16 +1362,16 @@
     fetch('/api/state', { headers: { 'X-FTE-Token': TOKEN }, signal: controller ? controller.signal : undefined })
       .then(function (response) {
         return response.json().catch(function () {
-          throw new Error(response.ok ? 'La aplicación devolvió una respuesta no válida' : 'HTTP ' + response.status);
+          throw new Error(response.ok ? tr('La aplicación devolvió una respuesta no válida') : 'HTTP ' + response.status);
         }).then(function (snapshot) {
           if (!response.ok) throw new Error(snapshot.error || 'HTTP ' + response.status);
-          if (!snapshot.settings || typeof snapshot.settings !== 'object') throw new Error('La respuesta no contiene la configuración de la aplicación');
+          if (!snapshot.settings || typeof snapshot.settings !== 'object') throw new Error(tr('La respuesta no contiene la configuración de la aplicación'));
           apply(snapshot);
           showSettings(snapshot.settings);
         });
       })
       .catch(function (error) {
-        toast('No se pudo abrir la configuración: ' + (error.name === 'AbortError' ? 'la aplicación tardó demasiado en responder' : error.message || 'no se recibió una respuesta válida'), 'error');
+        toast(tr('No se pudo abrir la configuración: ') + (error.name === 'AbortError' ? tr('la aplicación tardó demasiado en responder') : error.message || tr('no se recibió una respuesta válida')), 'error');
       })
       .then(function () {
         clearTimeout(timer); settingsOpening = false; button.disabled = false; attr(button, 'aria-busy', null);
@@ -1378,9 +1381,9 @@
   function networkInfo() {
     var network = $('#setting-network');
     var hint = network.value === 'local'
-      ? 'Solo para dispositivos de tu red. Usa HTTP sin cifrado en una red de confianza.'
-      : 'El enlace se creará a través de ' + selectedProvider('setting-provider').name + '. Puedes cambiarlo en Internet.';
-    txt($('#network-info'), network.disabled ? 'Deja de compartir para cambiar el tipo de enlace.' : hint);
+      ? tr('Solo para dispositivos de tu red. Usa HTTP sin cifrado en una red de confianza.')
+      : tr('El enlace se creará a través de ') + selectedProvider('setting-provider').name + '.';
+    txt($('#network-info'), network.disabled ? tr('Deja de compartir para cambiar el tipo de enlace.') : hint);
   }
 
   function showSettings(settings) {
@@ -1390,8 +1393,9 @@
     providerOptions('setting-provider', preferredProvider(settings).id);
     $('#setting-provider-prompt').checked = !hidePrompt(settings);
     networkInfo();
+    $('#setting-language').value = settings.language || 'es';
     $('#setting-theme').value = settings.theme === 'dark' ? 'dark' : 'light';
-    $('#setting-title').value = settings.pageTitle || '';
+    $('#setting-title').value = settings.pageTitle === 'Archivos compartidos' ? tr(settings.pageTitle) : settings.pageTitle || '';
     $('#setting-approval').checked = !!settings.requireApproval;
     $('#setting-uploads').checked = !!settings.uploadsEnabled;
     $('#setting-upload-dir').value = settings.uploadDir || '';
@@ -1399,7 +1403,7 @@
     $('#setting-password').value = '';
     passwordChanged = false; passwordCleared = false;
     txt($('#password-change-hint'), '');
-    txt($('#page-password-status'), settings.pagePasswordSet ? 'Contraseña establecida' : 'Sin contraseña');
+    txt($('#page-password-status'), settings.pagePasswordSet ? tr('Contraseña establecida') : tr('Sin contraseña'));
     show($('#clear-page-password'), !!settings.pagePasswordSet);
     inlineError($('#settings-error'), '');
     showSettingsTab(settingsTab, false);
@@ -1415,22 +1419,22 @@
     if (signature === list.__signature) return;
     list.__signature = signature;
     list.replaceChildren();
-    txt($('#history-count'), history.length + ' ' + plural(history.length, 'visitante guardado', 'visitantes guardados'));
+    txt($('#history-count'), history.length + ' ' + plural(history.length, tr('visitante guardado'), tr('visitantes guardados')));
     show($('#history-empty'), filtered.length === 0);
-    txt($('#history-empty'), query ? 'No hay visitantes que coincidan.' : 'Todavía no hay visitas.');
+    txt($('#history-empty'), query ? tr('No hay visitantes que coincidan.') : tr('Todavía no hay visitas.'));
     filtered.forEach(function (visitor) {
       var row = el('li', 'history-row'), main = el('div', 'history-main');
       var person = el('div', 'history-person'); person.appendChild(el('strong', '', visitor.name || visitor.ip));
-      if (visitor.blocked) person.appendChild(el('span', 'blocked-label', 'Bloqueado'));
+      if (visitor.blocked) person.appendChild(el('span', 'blocked-label', tr('Bloqueado')));
       person.appendChild(el('small', '', join([visitor.name ? visitor.ip : '', visitor.label])));
       var actions = el('div', 'history-actions');
       function action(label, callback, danger) { var button = el('button', 'btn btn-sm btn-ghost' + (danger ? ' is-danger' : ''), label); button.type = 'button'; button.addEventListener('click', callback); actions.appendChild(button); }
-      action('Nombre', function () { renameVisitor(visitor); });
-      action(visitor.blocked ? 'Desbloquear' : 'Bloquear', function () { blockVisitor(visitor); });
-      action('Borrar', function () { deleteHistory(visitor); }, true);
+      action(tr('Nombre'), function () { renameVisitor(visitor); });
+      action(visitor.blocked ? tr('Desbloquear') : tr('Bloquear'), function () { blockVisitor(visitor); });
+      action(tr('Borrar'), function () { deleteHistory(visitor); }, true);
       main.appendChild(person); main.appendChild(actions); row.appendChild(main);
-      var last = visitor.lastSeen ? new Date(visitor.lastSeen).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-      row.appendChild(el('p', 'history-stats', join([nfmt(visitor.visits) + ' ' + plural(visitor.visits, 'visita', 'visitas'), nfmt(visitor.downloads) + ' ' + plural(visitor.downloads, 'descarga', 'descargas'), visitor.bytesText || fmtBytes(visitor.bytes), last])));
+      var last = visitor.lastSeen ? new Date(visitor.lastSeen).toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      row.appendChild(el('p', 'history-stats', join([nfmt(visitor.visits) + ' ' + plural(visitor.visits, tr('visita'), tr('visitas')), nfmt(visitor.downloads) + ' ' + plural(visitor.downloads, tr('descarga'), tr('descargas')), visitor.bytesText || fmtBytes(visitor.bytes), last])));
       list.appendChild(row);
     });
   }
@@ -1443,7 +1447,7 @@
     var next = Object.create(null), fresh = [];
     requests.forEach(function (request) { next[request.id] = true; if (!seenRequests[request.id]) fresh.push(request); });
     if (fresh.length && didSeeRequests) E.stage.scrollTop = 0;
-    if (fresh.length && didSeeRequests) toast(fresh.length === 1 ? 'Nueva solicitud de acceso de ' + (fresh[0].name || fresh[0].ip) : fresh.length + ' nuevas solicitudes de acceso');
+    if (fresh.length && didSeeRequests) toast(fresh.length === 1 ? tr('Nueva solicitud de acceso de ') + (fresh[0].name || fresh[0].ip) : fresh.length + tr(' nuevas solicitudes de acceso'));
     seenRequests = next; didSeeRequests = true;
     syncList(list, requests, function () { return el('li', 'request-row'); }, function (row, request) {
       var key = join([request.name, request.ip, request.label]);
@@ -1454,10 +1458,10 @@
       person.appendChild(el('small', '', join([request.name ? request.ip : '', request.label]))); row.appendChild(person);
       function respond(accept) {
         var buttons = row.querySelectorAll('button'); for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
-        refreshAction('/api/requests/respond', { id: request.id, accept: accept }, accept ? 'Acceso autorizado' : 'Solicitud rechazada').then(function (result) { if (!result.ok) for (var i = 0; i < buttons.length; i++) buttons[i].disabled = false; });
+        refreshAction('/api/requests/respond', { id: request.id, accept: accept }, accept ? tr('Acceso autorizado') : tr('Solicitud rechazada')).then(function (result) { if (!result.ok) for (var i = 0; i < buttons.length; i++) buttons[i].disabled = false; });
       }
-      var deny = el('button', 'btn btn-sm', 'Rechazar'); deny.type = 'button'; deny.addEventListener('click', function () { respond(false); });
-      var allow = el('button', 'btn btn-primary btn-sm', 'Aceptar'); allow.type = 'button'; allow.addEventListener('click', function () { respond(true); });
+      var deny = el('button', 'btn btn-sm', tr('Rechazar')); deny.type = 'button'; deny.addEventListener('click', function () { respond(false); });
+      var allow = el('button', 'btn btn-primary btn-sm', tr('Aceptar')); allow.type = 'button'; allow.addEventListener('click', function () { respond(true); });
       row.appendChild(deny); row.appendChild(allow);
     });
   }
@@ -1468,27 +1472,27 @@
     var local = settings.localOnly;
     var receive = settings.uploadsEnabled;
     var hasItems = snapshot.items && snapshot.items.length;
-    var security = settings.pagePasswordSet && settings.requireApproval ? 'Contraseña y aprobación' :
-      settings.pagePasswordSet ? 'Con contraseña' : settings.requireApproval ? 'Con tu aprobación' : '';
+    var security = settings.pagePasswordSet && settings.requireApproval ? tr('Contraseña y aprobación') :
+      settings.pagePasswordSet ? tr('Con contraseña') : settings.requireApproval ? tr('Con tu aprobación') : '';
     txt($('#drop-hint'), local
-      ? 'Se creará un enlace HTTP para dispositivos de tu misma red.'
-      : 'Al añadirlos, se creará un enlace público a través de ' + preferredProvider(settings).name + '.');
-    txt($('#network-summary'), local ? 'Solo red local' : 'Público por internet');
-    attr($('#quick-internet'), 'title', 'Compartir por internet a través de ' + preferredProvider(settings).name);
+      ? tr('Se creará un enlace HTTP para dispositivos de tu misma red.')
+      : tr('Al añadirlos, se creará un enlace público a través de ') + preferredProvider(settings).name + '.');
+    txt($('#network-summary'), local ? tr('Solo red local') : tr('Público por internet'));
+    attr($('#quick-internet'), 'title', tr('Compartir por internet a través de ') + preferredProvider(settings).name);
     attr($('#quick-local'), 'aria-pressed', local ? 'true' : 'false');
     attr($('#quick-internet'), 'aria-pressed', local ? 'false' : 'true');
     cls($('#quick-receive'), 'active', receive);
     cls($('#quick-security'), 'active', !!security);
-    txt($('#access-summary'), security || 'Cualquiera con el enlace');
-    txt($('#receive-summary'), receive ? 'Activado' : 'Desactivado');
-    txt($('#security-summary'), security || 'Acceso con enlace');
+    txt($('#access-summary'), security || tr('Cualquiera con el enlace'));
+    txt($('#receive-summary'), receive ? tr('Activado') : tr('Desactivado'));
+    txt($('#security-summary'), security || tr('Acceso con enlace'));
     cls($('#active-receive'), 'is-enabled', receive);
-    attr($('#active-receive'), 'title', receive ? 'Recepción activada' : 'Recepción desactivada');
+    attr($('#active-receive'), 'title', receive ? tr('Recepción activada') : tr('Recepción desactivada'));
     show($('#btn-receive'), !!receive);
     show(E.btnClear, !!hasItems);
     show($('#items-none'), !hasItems);
     if (!hasItems && clearArmed) disarmClear();
-    txt($('#items-none'), receive ? 'Los archivos que recibas aparecerán aquí.' : 'Añade archivos o carpetas para compartirlos.');
+    txt($('#items-none'), receive ? tr('Los archivos que recibas aparecerán aquí.') : tr('Añade archivos o carpetas para compartirlos.'));
     renderRequests(snapshot.requests);
     if ($('#settings-dialog').open && settingsTab === 'history') renderHistory();
   }
@@ -1506,8 +1510,8 @@
     var mac = /Mac/i.test(navigator.userAgent);
     for (var j = 0; j < addButtons.length; j++) {
       var folder = addButtons[j].dataset.act === 'add-folder';
-      var key = (mac ? '⌘' : 'Ctrl + ') + (folder ? (mac ? '⇧' : 'Mayús + ') : '') + 'O';
-      addButtons[j].title = (folder ? 'Añadir carpeta' : 'Añadir archivos') + ' (' + key + ')';
+      var key = (mac ? '⌘' : 'Ctrl + ') + (folder ? (mac ? '⇧' : tr('Mayús + ')) : '') + 'O';
+      addButtons[j].title = (folder ? tr('Añadir carpeta') : tr('Añadir archivos')) + ' (' + key + ')';
       attr(addButtons[j], 'aria-keyshortcuts', (mac ? 'Meta+' : 'Control+') + (folder ? 'Shift+' : '') + 'O');
     }
     function quickNetwork(local) {
@@ -1533,9 +1537,9 @@
     });
     $('#setting-password').addEventListener('input', function () {
       passwordChanged = true; passwordCleared = false;
-      txt($('#password-change-hint'), this.value ? 'La contraseña cambiará al guardar.' : '');
+      txt($('#password-change-hint'), this.value ? tr('La contraseña cambiará al guardar.') : '');
     });
-    $('#clear-page-password').addEventListener('click', function () { passwordChanged = true; passwordCleared = true; $('#setting-password').value = ''; txt($('#password-change-hint'), 'Se quitará la contraseña al guardar.'); });
+    $('#clear-page-password').addEventListener('click', function () { passwordChanged = true; passwordCleared = true; $('#setting-password').value = ''; txt($('#password-change-hint'), tr('Se quitará la contraseña al guardar.')); });
     $('#history-search').addEventListener('input', renderHistory);
     $('#browse-upload-folder').addEventListener('click', function () {
       var button = this; button.disabled = true;
@@ -1560,18 +1564,21 @@
         $(field).focus();
       }
       if (!Number.isInteger(maximum) || maximum < 1 || maximum > 102400) {
-        invalid('receiving', '#setting-max-upload', 'Introduce un valor entre 1 y 102400 MB.');
+        invalid('receiving', '#setting-max-upload', tr('Introduce un valor entre 1 y 102400 MB.'));
         return;
       }
       if (!$('#setting-title').value.trim()) {
-        invalid('general', '#setting-title', 'Escribe un título para la página.');
+        invalid('general', '#setting-title', tr('Escribe un título para la página.'));
         return;
       }
       if (!$('#setting-upload-dir').value.trim()) {
-        invalid('receiving', '#setting-upload-dir', 'Elige una carpeta de destino.');
+        invalid('receiving', '#setting-upload-dir', tr('Elige una carpeta de destino.'));
         return;
       }
-      var patch = { theme: $('#setting-theme').value, pageTitle: $('#setting-title').value.trim(), requireApproval: $('#setting-approval').checked, uploadsEnabled: $('#setting-uploads').checked, uploadDir: $('#setting-upload-dir').value.trim(), maxUploadMB: maximum };
+      var patch = { language: $('#setting-language').value, theme: $('#setting-theme').value, pageTitle: $('#setting-title').value.trim(), requireApproval: $('#setting-approval').checked, uploadsEnabled: $('#setting-uploads').checked, uploadDir: $('#setting-upload-dir').value.trim(), maxUploadMB: maximum };
+      if (state.settings.pageTitle === 'Archivos compartidos' && patch.pageTitle === tr('Archivos compartidos')) {
+        patch.pageTitle = 'Archivos compartidos';
+      }
       if (!$('#setting-network').disabled) patch.localOnly = $('#setting-network').value === 'local';
       patch.provider = selectedProvider('setting-provider').id;
       patch.hideProviderPrompt = !$('#setting-provider-prompt').checked;
@@ -1582,9 +1589,10 @@
       post('/api/settings', patch).then(function (result) {
         $('#settings-save').disabled = false;
         if (!result.ok) { inlineError($('#settings-error'), result.error); return; }
+        if (patch.language !== locale) { window.location.reload(); return; }
         state.settings.provider = patch.provider;
         state.settings.hideProviderPrompt = patch.hideProviderPrompt;
-        applyTheme(patch.theme); dialogClose($('#settings-dialog')); toast('Configuración guardada', 'ok'); loadState();
+        applyTheme(patch.theme); dialogClose($('#settings-dialog')); toast(tr('Configuración guardada'), 'ok'); loadState();
       });
     });
     $('#settings-dialog').addEventListener('close', function () {
@@ -1601,7 +1609,7 @@
         if (version !== editVersion) return;
         $('#edit-submit').disabled = false;
         if (!result.ok) { inlineError($('#edit-error'), result.error); return; }
-        dialogClose($('#edit-dialog')); loadState(); toast('Cambios guardados', 'ok');
+        dialogClose($('#edit-dialog')); loadState(); toast(tr('Cambios guardados'), 'ok');
         if (editReturnFocus && editReturnFocus.focus) editReturnFocus.focus();
       });
     });
@@ -1621,7 +1629,7 @@
   function boot() {
     if (/Mac|iPhone|iPad/i.test(navigator.userAgent || '')) {
       document.documentElement.classList.add('is-mac');
-      $('#btn-hide').title = 'Ocultar ventana. También puedes soltar archivos en el icono de la barra de menús.';
+      $('#btn-hide').title = tr('Ocultar ventana. También puedes soltar archivos en el icono de la barra de menús.');
     }
     cache();
     bind();

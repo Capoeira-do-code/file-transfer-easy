@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/access"
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/app"
 )
 
@@ -360,5 +361,43 @@ func TestEventStreamRejectsBadToken(t *testing.T) {
 
 	if got := do(t, server, http.MethodGet, "/api/events?t=incorrecto", "", false).Code; got != http.StatusUnauthorized {
 		t.Errorf("esperaba 401, hubo %d", got)
+	}
+}
+
+func TestApprovalWindowIsGuardedAndEscapesVisitorNames(t *testing.T) {
+	server, core, _ := newFixture(t)
+	get := func(url string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+		return w
+	}
+	if w := get("/approval"); w.Code != 401 {
+		t.Fatalf("unguarded approval window: %d", w.Code)
+	}
+	lang, enabled := "en", true
+	if err := core.UpdateSettings(access.SettingsPatch{Language: &lang, RequireApproval: &enabled}); err != nil {
+		t.Fatal(err)
+	}
+	const ip = "192.0.2.25"
+	session, _ := core.Access.NewSession(ip)
+	d, err := core.Access.Access(session, ip, "", "<b>Ana & Co</b>", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := get("/approval?t=" + testToken)
+	page := w.Body.String()
+	for _, s := range []string{"&lt;b&gt;Ana &amp; Co&lt;/b&gt;", ip, d.RequestID, ">Accept<", ">Reject<"} {
+		if !strings.Contains(page, s) {
+			t.Fatalf("missing %q in %s", s, page)
+		}
+	}
+	if strings.Contains(page, "<b>Ana") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Fatal("unprotected notification")
+	}
+	if err = core.Access.Respond(d.RequestID, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(get("/approval?t="+testToken).Body.String(), d.RequestID) {
+		t.Fatal("resolved visitor still shown")
 	}
 }

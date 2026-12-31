@@ -1,6 +1,10 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/access"
+)
 
 func TestSummaryOfCountsOnlyLiveActivity(t *testing.T) {
 	state := State{
@@ -127,5 +131,29 @@ func TestTrayAvailability(t *testing.T) {
 		if s.CanStart() != step.start || s.CanStop() != step.stop || s.CanCopyLocal() != step.local || s.IsPreparing() != step.preparing {
 			t.Errorf("wrong tray actions for %+v", s)
 		}
+	}
+}
+
+func TestApprovalQueueShowsOldestPendingWithLocalizedControls(t *testing.T) {
+	state := State{Requests: []access.Request{
+		{ID: "new", Status: "pending", IP: "192.0.2.1"},
+		{ID: "old", Status: "pending", IP: "192.0.2.2", Name: "Ana"},
+		{ID: "past", Status: "approved"},
+	}}
+	state.Settings.Language = "en"
+	s := summaryOf(state)
+	n := s.Approval()
+	if s.PendingCount != 2 || n.ID != "old" || n.IP != "192.0.2.2" || n.Name != "Ana" || n.Accept != "Accept" || n.Reject != "Reject" || n.Title != "Access requests (2)" {
+		t.Fatalf("notification: %+v", n)
+	}
+	state.Requests[1].Status = "denied"
+	state.Settings.Language = "ar"
+	n = summaryOf(state).Approval()
+	if n.ID != "new" || n.Name != "" || n.IP != "192.0.2.1" || n.Direction != "rtl" {
+		t.Fatalf("next: %+v", n)
+	}
+	state.Requests = nil
+	if summaryOf(state).Approval().ID != "" {
+		t.Fatal("phantom notification")
 	}
 }

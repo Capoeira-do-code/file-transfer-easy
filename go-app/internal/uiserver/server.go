@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/skip2/go-qrcode"
-
 	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/app"
+	"github.com/Capoeira-do-code/file-transfer-easy/go-app/internal/i18n"
+	"github.com/skip2/go-qrcode"
 )
 
 // Server is the loopback API behind the desktop window.
@@ -43,6 +43,7 @@ func New(core *app.App, assets fs.FS, token string) *Server {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleIndex)
+	mux.HandleFunc("GET /approval", s.guard(s.handleApproval))
 	// index.html links its assets by bare relative path, so they are served
 	// from the root. This pattern is less specific than every /api/... route,
 	// so the mux still prefers those.
@@ -214,6 +215,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// ReplaceAll would rewrite the variable name too. strconv.Quote also
 	// escapes the value, so an odd token cannot break out of the string.
 	body := strings.ReplaceAll(string(page), `"__FTE_TOKEN__"`, strconv.Quote(s.token))
+	body = i18n.Page(body, s.core.Access.Settings().Language)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(body))

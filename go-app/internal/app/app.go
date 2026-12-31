@@ -41,17 +41,20 @@ type Native interface {
 // Summary is the condensed view of the app that the tray menu displays, so a
 // user can tell what is going on without opening the window.
 type Summary struct {
-	Status     ShareStatus
-	StatusText string
-	URL        string
-	LANURL     string
-	Items      int
-	Files      int
-	BytesText  string
-	Online     int // visitors currently viewing the link
-	Active     int // transfers in flight
-	Receiving  bool
-	LocalOnly  bool
+	Language     string
+	Pending      access.Request
+	PendingCount int
+	Status       ShareStatus
+	StatusText   string
+	URL          string
+	LANURL       string
+	Items        int
+	Files        int
+	BytesText    string
+	Online       int // visitors currently viewing the link
+	Active       int // transfers in flight
+	Receiving    bool
+	LocalOnly    bool
 }
 
 type tunnelRunner interface {
