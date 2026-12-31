@@ -7,7 +7,7 @@ import re
 import struct
 import sys
 import tarfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 binary, version, arch = sys.argv[1:]
 if arch not in ("amd64", "arm64") or not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -54,6 +54,14 @@ def archive(files):
     result = io.BytesIO()
     with gzip.GzipFile(fileobj=result, mode="wb", mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w") as tar:
+            # dpkg needs explicit parent entries before unpacking their files.
+            directories = {parent for name in files for parent in PurePosixPath(name).parents}
+            for directory in sorted(directories - {PurePosixPath(".")}):
+                info = tarfile.TarInfo(str(directory))
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o755
+                info.uname = info.gname = "root"
+                tar.addfile(info)
             for name, (data, mode) in files.items():
                 info = tarfile.TarInfo(name)
                 info.size, info.mode = len(data), mode

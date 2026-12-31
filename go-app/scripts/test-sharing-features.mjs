@@ -174,7 +174,10 @@ try {
   main = replaceOnce(main, '\t\tLinux: application.LinuxOptions{', `
     Windows: application.WindowsOptions{
       WebviewUserDataPath: ${JSON.stringify(join(temporary, 'webview'))},
-      AdditionalBrowserArgs: []string{"--remote-debugging-port=${port}"},
+      AdditionalBrowserArgs: []string{
+        "--remote-debugging-port=${port}", "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+      },
     },
 \t\tLinux: application.LinuxOptions{`);
   main = replaceOnce(main, '"com.filetransfereasy.desktop"',
@@ -202,7 +205,8 @@ try {
 `);
   main = replaceOnce(main, '\treturn wails.Run()', `
   wails.Window.NewWithOptions(application.WebviewWindowOptions{
-    Name:"recipient-test", Title:"Sharing features recipient", URL:featureURL, Hidden:true,
+    Name:"recipient-test", Title:"Sharing features recipient", URL:featureURL,
+    Width:390, Height:720, InitialPosition:application.WindowXY, X:10, Y:10,
   })
 \treturn wails.Run()`);
   if (!webview2) {
@@ -269,10 +273,9 @@ try {
   if (!webview2) await recipient.call('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, mobile: true, deviceScaleFactor: 1,
   });
-  // The recipient window may be hidden, but its real five-second poller must
-  // run as it does for a foreground recipient browser. No application source
-  // or request handler is mocked here.
-  await recipient.evaluate("Object.defineProperty(document, 'visibilityState', {configurable:true,get:()=> 'visible'}); true");
+  // WebView2 can suspend a hidden window's timers even if JavaScript reports
+  // it as visible. Exercise the real poller in a visible recipient window.
+  await pageHas(recipient, "document.visibilityState === 'visible'", 'visible recipient window');
   await pageHas(admin, 'typeof window.__FTE_TOKEN__ === "string" && !!document.querySelector("#btn-settings")', 'admin boot');
   const token = await admin.evaluate('window.__FTE_TOKEN__');
   const adminURL = targets.adminPage.url;

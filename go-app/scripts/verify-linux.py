@@ -3,7 +3,7 @@
 import hashlib
 import io
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import struct
@@ -56,6 +56,15 @@ for arch, machine in [('amd64', 62), ('arm64', 183)]:
         assert f'Architecture: {arch}' in control.splitlines()
         assert f'Version: {version}' in control.splitlines()
     with tarfile.open(fileobj=io.BytesIO(members['data.tar.gz'])) as t:
+        # dpkg creates directories from entries in the archive, in order.
+        directories = {PurePosixPath('.')}
+        for member in t.getmembers():
+            path = PurePosixPath(member.name)
+            assert path.parent in directories, f'{prefix}: missing {path.parent} before {path}'
+            if member.isdir():
+                assert member.mode == 0o755, path
+                directories.add(path)
+        assert t.getmember('usr/share/doc/file-transfer-easy/README.txt').isfile()
         binary = t.extractfile('usr/bin/file-transfer-easy').read()
         assert binary.startswith(b'\x7fELF\x02\x01')
         assert struct.unpack_from('<H', binary, 18)[0] == machine
