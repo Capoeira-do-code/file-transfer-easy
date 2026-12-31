@@ -1,11 +1,11 @@
-# macOS 1.3.2
+# macOS 1.3.3
 
 Para macOS 13 o posterior. El ejecutable contiene arm64 y
 x86_64, y la app usa WKWebView del sistema. No requiere instalar Python ni npm.
 
 ## Instalar y usar
 
-1. Cierra la versión anterior con «Salir». Abre `FileTransferEasy-1.3.2.dmg` y arrastra la app a Aplicaciones.
+1. Cierra la versión anterior con «Salir». Abre `FileTransferEasy-1.3.3.dmg` y arrastra la app a Aplicaciones.
 2. Antes de añadir archivos, elige el tipo de enlace y los permisos. Puedes
    pedir contraseña, aprobación manual o ambas.
 3. Arrastra los archivos o carpetas a la ventana, al Dock o al icono de la
@@ -33,7 +33,7 @@ Finder a la copia de desarrollo de `dist/`.
 Comprueba el checksum desde la carpeta que contiene el DMG:
 
 ```bash
-shasum -a 256 -c FileTransferEasy-1.3.2.dmg.sha256
+shasum -a 256 -c FileTransferEasy-1.3.3.dmg.sha256
 ```
 
 ## Reproducir el build

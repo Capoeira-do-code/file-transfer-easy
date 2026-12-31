@@ -1,4 +1,4 @@
-# Linux 1.3.2
+# Linux 1.3.3
 
 Paquetes de 64 bits para AMD64 (Intel/AMD) y ARM64. La base de compatibilidad es
 Debian 12 o Ubuntu 24.04 y posteriores, con glibc 2.36, GTK3 y WebKitGTK 4.1.
@@ -8,7 +8,7 @@ Debian 12 o Ubuntu 24.04 y posteriores, con glibc 2.36, GTK3 y WebKitGTK 4.1.
 Descarga el `.deb` correspondiente a tu equipo y, desde su carpeta, ejecuta:
 
 ```bash
-sudo apt install ./FileTransferEasy-1.3.2-linux-amd64.deb
+sudo apt install ./FileTransferEasy-1.3.3-linux-amd64.deb
 ```
 
 En ARM64, sustituye `amd64` por `arm64`. APT instala las dependencias. Abre
@@ -40,7 +40,7 @@ de añadir archivos. Se utiliza HTTP sin cifrado en la subred IPv4 privada.
 Cada paquete tiene un archivo `.sha256`. Por ejemplo:
 
 ```bash
-sha256sum -c FileTransferEasy-1.3.2-linux-amd64.deb.sha256
+sha256sum -c FileTransferEasy-1.3.3-linux-amd64.deb.sha256
 ```
 
 ## Compilar
@@ -49,15 +49,15 @@ En Linux, instala Go según `go.mod` y las cabeceras:
 
 ```bash
 sudo apt install build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-dev libx11-dev
-VERSION=1.3.2 ./scripts/build-linux.sh
+VERSION=1.3.3 ./scripts/build-linux.sh
 ```
 
 La arquitectura predeterminada es la de Go. Desde macOS también puedes compilar las dos arquitecturas.
 
 ```bash
 brew install pkgconf
-VERSION=1.3.2 python3 scripts/build-linux-cross.py
-VERSION=1.3.2 python3 scripts/verify-linux.py
+VERSION=1.3.3 python3 scripts/build-linux-cross.py
+VERSION=1.3.3 python3 scripts/verify-linux.py
 ```
 
 El script descarga Zig 0.15.2 y paquetes oficiales de Debian Bookworm y comprueba

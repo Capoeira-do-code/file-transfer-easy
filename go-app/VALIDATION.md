@@ -1,5 +1,30 @@
 # Validación
 
+## Versión 1.3.3
+
+En macOS se compilaron los siete paquetes y se verificaron sus sumas. El DMG
+se montó en modo de solo lectura y se comprobaron la firma y las dos
+arquitecturas. Las pruebas nativas cubren la llegada de una solicitud, la
+actualización del nombre, las dos respuestas, la siguiente solicitud y el
+menú para recuperar el aviso. La prueba integrada también verifica que la
+ventana principal siga oculta al aceptar.
+
+Las pruebas de Go verifican la cobertura de 455 textos por catálogo, la
+selección de idioma y la asociación de nombres a direcciones IP. Se comprobaron
+los nombres con caracteres Unicode, la prioridad de los alias del propietario,
+las sesiones caducadas y los errores de escritura del historial.
+
+Se recorrieron las 89 opciones de idioma en Chrome con un escritorio de
+820 píxeles de ancho y una página de visitante de 360 píxeles. La comprobación
+automática cubrió el cambio de idioma, la dirección del texto y el ancho de las
+páginas iniciales. La revisión lingüística es parcial.
+
+En [Windows con WebView2](https://github.com/Capoeira-do-code/file-transfer-easy/actions/runs/52938072109/job/163897689344)
+se comprobó que la ventana de aprobación estuviera visible y mostrara la IP
+y el nombre actualizado. Al pulsar **Aceptar**, el navegador del visitante
+accedió a los archivos. También se probó el rechazo de una segunda solicitud
+y se verificaron los dos EXE.
+
 ## Versión 1.3.2
 
 La [comprobación de los cambios en GitHub Actions](https://github.com/Capoeira-do-code/file-transfer-easy/actions/runs/52930696820)

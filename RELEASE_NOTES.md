@@ -1,3 +1,45 @@
+# File Transfer Easy 1.3.3
+
+**Approve visitors from the tray or menu bar.** See the requesting IP address, watch the name appear if the visitor enters one, and choose **Accept** or **Reject** without opening the main window.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.3/docs/request-en.png" width="390" alt="An example request showing a name, IP address and the Reject and Accept buttons">
+</p>
+
+## Downloads
+
+| Platform | Download |
+| --- | --- |
+| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-Setup-1.3.3.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-windows-amd64.exe) |
+| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-arm64.tar.gz) |
+
+[SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-SHA256SUMS.txt) · [Quick start](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.3/README.md#share-in-three-steps) · [Guía en español](https://github.com/Capoeira-do-code/file-transfer-easy/blob/v1.3.3/README.es.md) · [Changes since 1.3.2](https://github.com/Capoeira-do-code/file-transfer-easy/compare/v1.3.2...v1.3.3)
+
+## What changed
+
+- **Choose a language.** Open the gear menu, go to **General → Idioma de la aplicación**, select a language and click **Guardar cambios**. The desktop and tray remember your selection. Visitors can change the language detected by their browser independently.
+- **Review requests in order.** Enable **Settings → Security → Approve each visitor**. If you dismiss the prompt, reopen it from the icon or use the main window.
+- **Recognize returning visitors.** Accepting saves the submitted name for that IP. Your own aliases take priority. Rejecting a request leaves saved names unchanged. Each new session still requires approval, even on a known IP.
+
+All 89 language options are bundled with the app and work offline. Some translations are machine-generated and may contain errors. Technical diagnostics may still appear in Spanish or English.
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.3/docs/sesion.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.3/docs/sesion.png" width="74%" alt="Shared files, a QR code and transfer progress on the desktop"></a>
+  <a href="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.3/docs/recibir.png"><img src="https://raw.githubusercontent.com/Capoeira-do-code/file-transfer-easy/v1.3.3/docs/recibir.png" width="22.6%" alt="Downloads and uploads in a mobile browser"></a>
+</p>
+
+## Installation
+
+Quit the previous version from the system tray or menu bar before updating.
+
+- **Windows x64** · Run the installer or open the portable EXE. Both require WebView2 and are unsigned.
+- **macOS 13 or later** · Open the DMG and drag the app into Applications. The app has an ad hoc signature and is not notarized by Apple. Gatekeeper may block it.
+- **Linux** · Install your DEB with APT or extract the TAR.GZ and run `./install.sh`. Both require GTK 3 and WebKitGTK 4.1.
+
+---
+
 # File Transfer Easy 1.3.2
 
 **This update fixes Linux installation on AMD64 and ARM64.** If the 1.3.1 DEB failed while unpacking `README.txt`, install the matching 1.3.2 package below. The package now creates each directory before installing its files.

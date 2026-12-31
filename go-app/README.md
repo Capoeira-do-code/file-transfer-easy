@@ -1,4 +1,4 @@
-# File Transfer Easy 1.3.2
+# File Transfer Easy 1.3.3
 
 Comparte y recibe archivos desde Windows, macOS o Linux. Quien recibe el enlace
 solo necesita un navegador. Los archivos se leen desde tu equipo a medida que
@@ -79,7 +79,12 @@ amplía el **QR local**.
 
 - De forma predeterminada, cualquiera con el enlace puede acceder. En
   **Configuración → Seguridad** puedes exigir contraseña, aprobar a cada
-  visitante o combinar ambas opciones. Las solicitudes aparecen en la ventana.
+  visitante o combinar ambas opciones. Puedes **Aceptar** o **Rechazar**
+  desde el aviso de la bandeja o la barra de menús. Si lo cierras, la solicitud
+  sigue disponible en el menú del icono y en la ventana principal. El aviso
+  muestra la IP y se actualiza si el visitante escribe un nombre. Al aceptar,
+  el nombre se asocia a la IP sin sustituir el que hayas asignado tú. El permiso
+  solo sirve para esa sesión.
 - Con el menú **…** o el botón derecho puedes proteger un archivo o carpeta,
   mostrarlo en el gestor de archivos o quitarlo de la lista. La contraseña
   propia de un archivo tiene prioridad sobre la de su carpeta.
@@ -89,6 +94,14 @@ amplía el **QR local**.
 - En **Historial** puedes buscar por nombre o IP, asignar nombres y bloquear
   direcciones. El bloqueo revoca los permisos de esa IP y cancela sus
   transferencias. Quitar a alguien de la lista de visitantes no bloquea su IP.
+
+### Idioma
+
+En **Configuración → General → Idioma de la aplicación** puedes elegir entre
+89 opciones. Pulsa **Guardar cambios** para aplicar el idioma al escritorio y
+la bandeja. La página del visitante detecta el idioma del navegador y tiene su
+propio selector. Las traducciones vienen incluidas con la app. Algunos textos
+se han traducido automáticamente y pueden contener errores.
 
 ### Recibir archivos
 

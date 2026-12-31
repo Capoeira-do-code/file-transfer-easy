@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#downloads">Download 1.3.2</a> ·
+  <a href="#downloads">Download 1.3.3</a> ·
   <a href="#share-in-three-steps">Quick start</a> ·
   <a href="RELEASE_NOTES.md">Release notes</a> ·
   <a href="#development">Build from source</a> ·
@@ -21,12 +21,12 @@
 
 | Platform | Download |
 | --- | --- |
-| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-Setup-1.3.2.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-windows-amd64.exe) |
-| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2.dmg) |
-| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-amd64.tar.gz) |
-| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-linux-arm64.tar.gz) |
+| **Windows x64** | [EXE installer](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-Setup-1.3.3.exe) · [Portable EXE](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-windows-amd64.exe) |
+| **macOS 13 or later** | [Universal DMG for Apple Silicon and Intel](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3.dmg) |
+| **Linux x64** (AMD64) | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-amd64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-amd64.tar.gz) |
+| **Linux ARM64** | [DEB](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-arm64.deb) · [TAR.GZ](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-linux-arm64.tar.gz) |
 
-[All release files](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.2) · [SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.2/FileTransferEasy-1.3.2-SHA256SUMS.txt)
+[All release files](https://github.com/Capoeira-do-code/file-transfer-easy/releases/tag/v1.3.3) · [SHA-256 checksums](https://github.com/Capoeira-do-code/file-transfer-easy/releases/download/v1.3.3/FileTransferEasy-1.3.3-SHA256SUMS.txt)
 
 **Upgrading?** Quit the previous version from the system tray or menu bar before opening the new one.
 
@@ -40,7 +40,23 @@
 2. Drag files or folders into the window. The first item starts a sharing session.
 3. Copy the link or enlarge the QR code for someone nearby to scan. Keep your computer awake and the app running until the transfer finishes.
 
-![Home screen with a drop zone, network selector, access controls and an option to receive files](docs/inicio.png)
+![Home screen with a drop zone, network selector, access controls and an option to receive files](docs/desktop-en.png)
+
+## Language and visitor approval
+
+The app starts in Spanish. Click the gear, open **General → Idioma de la aplicación**, choose **English** and click **Guardar cambios**. The desktop and tray remember your choice. Visitors can use the language menu at the top of the shared page to override their browser’s preference. All 89 language options work offline. Some translations are machine-generated and may need corrections.
+
+Turn on **Settings → Security → Approve each visitor** to get an **Accept** or **Reject** prompt by the tray or menu bar icon. The prompt shows the visitor’s IP address. If they enter a name, it appears alongside the IP. Dismissed requests remain available from the icon and the main window.
+
+Accepting a request saves the name for that IP in **History**. A name you assign yourself takes priority. People can share an IP address, so every new session still needs approval.
+
+<table>
+  <tr><th>Desktop settings and tray prompt</th><th>Visitor’s browser</th></tr>
+  <tr>
+    <td align="center" width="69%"><img src="docs/language-en.png" alt="App language selector in General settings"><br><img src="docs/request-en.png" width="340" alt="Tray prompt showing a sample visitor name, IP, Reject and Accept buttons"></td>
+    <td valign="middle"><img src="docs/gate-en.png" alt="Visitor waiting for approval with the option to enter their name"></td>
+  </tr>
+</table>
 
 ## From desktop to phone and back
 
@@ -50,7 +66,7 @@ On your computer, see who is connected, track each download, and cancel transfer
   <a href="docs/sesion.png"><img src="docs/sesion.png" width="74%" alt="Desktop session in dark mode showing a QR code, shared files and download progress"></a>
   <a href="docs/recibir.png"><img src="docs/recibir.png" width="22.6%" alt="Mobile browser with folder navigation, downloads and an upload form"></a>
 </p>
-<p align="center"><em>The screenshots show the Spanish interface with sample files, visitors and links.</em></p>
+<p align="center"><em>The transfer examples above use the Spanish interface with sample files, visitors and links.</em></p>
 
 To collect files, enable **Receive files**. You can create a link even when your list is empty. **Incoming files join the shared list** and become available to other visitors who have access.
 
